@@ -24,23 +24,11 @@
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
         import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-        import { getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+        import { getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query, setDoc, getDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
-        // 將 Firebase 模組綁定到 window，供 Vue 使用
         window.firebaseModules = { 
-            initializeApp, 
-            getAuth, 
-            signInAnonymously, 
-            onAuthStateChanged, 
-            signInWithCustomToken, 
-            getFirestore, 
-            collection, 
-            addDoc, 
-            deleteDoc, 
-            updateDoc, 
-            doc, 
-            onSnapshot, 
-            query 
+            initializeApp, getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, 
+            getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query, setDoc, getDoc 
         };
     </script>
 
@@ -51,19 +39,13 @@
             color: #433D3C; /* 墨黑 */
             overflow: hidden; /* 防止整個頁面捲動，只捲動內容區 */
         }
-        
-        /* 隱藏 Scrollbar */
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-        /* 配色系統 */
         .bg-sidebar { background-color: #F4F1EA; } 
         .bg-active { background-color: #E3D18A; color: white; } 
         .text-accent { color: #8E7F46; } 
         .bg-card { background-color: #FFFFFF; }
         .border-soft { border-color: #EDE9E0; }
-
-        /* Markdown Styles */
         .prose-tips p { margin-bottom: 0.5em; line-height: 1.6; }
         .prose-tips ul { list-style-type: disc; padding-left: 1.2em; margin-bottom: 0.5em; }
         .prose-tips strong { color: #E3D18A; font-weight: 700; }
@@ -76,70 +58,40 @@
 
     <!-- 左側導航欄 -->
     <nav class="w-[80px] bg-sidebar flex flex-col items-center py-6 border-r border-soft h-full overflow-y-auto no-scrollbar z-20 flex-shrink-0">
-        <!-- 倒數計時球 -->
-        <div class="mb-6 flex flex-col items-center justify-center w-14 h-14 rounded-full bg-[#433D3C] text-white shadow-lg relative overflow-hidden group cursor-default">
+        <!-- 倒數計時 -->
+        <div class="mb-4 flex flex-col items-center justify-center w-14 h-14 rounded-full bg-[#433D3C] text-white shadow-lg relative overflow-hidden group cursor-default">
             <div class="absolute inset-0 bg-white/5 opacity-0 group-hover:opacity-100 transition-opacity"></div>
             <span class="text-[8px] opacity-70 mb-0.5">距離出發</span>
-            <div class="flex items-baseline">
-                <span class="text-sm font-bold font-mono leading-none">{{ daysRemaining }}</span>
-                <span class="text-[8px] ml-[1px]">天</span>
-            </div>
+            <div class="flex items-baseline"><span class="text-sm font-bold font-mono leading-none">{{ daysRemaining }}</span><span class="text-[8px] ml-[1px]">天</span></div>
+        </div>
+
+        <!-- 記帳助手按鈕 (置頂) -->
+        <div class="w-full px-2 mb-4 border-b border-gray-200 pb-4 flex flex-col items-center">
+            <button @click="currentView = 'expense'" 
+                class="flex flex-col items-center justify-center w-14 py-3 rounded-xl transition-all shadow-sm"
+                :class="currentView === 'expense' ? 'bg-[#E3D18A] text-white shadow-md scale-105' : 'bg-white border border-gray-100 text-gray-600 hover:bg-gray-50'">
+                <i data-lucide="wallet" class="w-6 h-6 mb-1"></i>
+                <span class="text-[10px] font-bold">記帳</span>
+            </button>
         </div>
 
         <!-- 天數選單 -->
-        <div class="flex-1 w-full space-y-4 flex flex-col items-center">
-            <button 
-                v-for="(day, index) in itinerary" 
-                :key="index"
-                @click="switchDay(index)"
-                class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all duration-300"
-                :class="currentView === 'itinerary' && activeDayIndex === index ? 'bg-active shadow-md transform scale-105' : 'text-gray-400 hover:bg-white/50'"
-            >
-                <i :data-lucide="getDayIcon(index)" class="w-5 h-5 mb-1"></i>
-                <span class="text-[10px] font-bold">Day {{ index + 1 }}</span>
-                <span class="text-[8px] font-mono opacity-80">{{ day.shortDate }}</span>
+        <div class="flex-1 w-full space-y-3 flex flex-col items-center overflow-y-auto no-scrollbar pb-4">
+            <button v-for="(day, index) in itinerary" :key="index" @click="switchDay(index)" class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all duration-300" :class="currentView === 'itinerary' && activeDayIndex === index ? 'bg-active shadow-md transform scale-105' : 'text-gray-400 hover:bg-white/50'">
+                <i :data-lucide="getDayIcon(index)" class="w-5 h-5 mb-1"></i><span class="text-[10px] font-bold">Day {{ index + 1 }}</span><span class="text-[8px] font-mono opacity-80">{{ day.shortDate }}</span>
             </button>
-
-            <!-- 新增/刪除天數按鈕區 -->
-            <div class="flex gap-1 mt-2">
-                <button 
-                    @click="addNewDay"
-                    class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-dashed border-gray-300 text-gray-400 hover:border-[#E3D18A] hover:text-[#E3D18A] hover:bg-white transition-all"
-                    title="新增天數"
-                >
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                </button>
-                <button 
-                    v-if="itinerary.length > 1"
-                    @click="removeLastDay"
-                    class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-dashed border-gray-300 text-gray-400 hover:border-red-400 hover:text-red-400 hover:bg-white transition-all"
-                    title="刪除最後一天"
-                >
-                    <i data-lucide="minus" class="w-4 h-4"></i>
-                </button>
+            
+            <!-- 增減天數 -->
+            <div class="flex flex-col gap-2 mt-2 border-t border-gray-200 pt-2 w-full items-center">
+                <button @click="addNewDay" class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-dashed border-gray-300 text-gray-400 hover:border-[#E3D18A] hover:text-[#E3D18A] hover:bg-white transition-all" title="新增天數"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                <button v-if="itinerary.length > 1" @click="removeLastDay" class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-dashed border-gray-300 text-gray-400 hover:border-red-400 hover:text-red-400 hover:bg-white transition-all" title="刪除最後一天"><i data-lucide="minus" class="w-4 h-4"></i></button>
             </div>
         </div>
 
         <!-- 底部功能鍵 -->
-        <div class="mt-6 w-full flex flex-col items-center space-y-4 border-t border-gray-200 pt-4">
-            <button @click="currentView = 'expense'" 
-                class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all"
-                :class="currentView === 'expense' ? 'bg-[#433D3C] text-white shadow-md' : 'text-gray-400'">
-                <i data-lucide="wallet" class="w-5 h-5 mb-1"></i>
-                <span class="text-[9px]">記帳</span>
-            </button>
-            <button @click="currentView = 'settings'" 
-                class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all"
-                :class="currentView === 'settings' ? 'bg-gray-200 text-gray-600' : 'text-gray-400'">
-                <i data-lucide="settings" class="w-5 h-5 mb-1"></i>
-                <span class="text-[9px]">設定</span>
-            </button>
-            <button @click="currentView = 'emergency'" 
-                class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all"
-                :class="currentView === 'emergency' ? 'bg-red-50 text-red-500 border border-red-100' : 'text-gray-400'">
-                <i data-lucide="siren" class="w-5 h-5 mb-1"></i>
-                <span class="text-[9px]">求助</span>
-            </button>
+        <div class="mt-auto w-full flex flex-col items-center space-y-3 border-t border-gray-200 pt-4 pb-2">
+            <button @click="currentView = 'settings'" class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all" :class="currentView === 'settings' ? 'bg-gray-200 text-gray-600' : 'text-gray-400'"><i data-lucide="settings" class="w-5 h-5 mb-1"></i><span class="text-[9px]">設定</span></button>
+            <button @click="currentView = 'emergency'" class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all" :class="currentView === 'emergency' ? 'bg-red-50 text-red-500 border border-red-100' : 'text-gray-400'"><i data-lucide="siren" class="w-5 h-5 mb-1"></i><span class="text-[9px]">求助</span></button>
         </div>
     </nav>
 
@@ -148,44 +100,39 @@
         
         <!-- VIEW: 行程表 -->
         <div v-if="currentView === 'itinerary'" class="min-h-full pb-20">
-            <!-- 頂部 Hero 區塊 -->
             <div class="px-6 pt-8 pb-4">
-                <div class="inline-block bg-[#E3D18A] text-white text-[10px] font-bold px-3 py-1 rounded-full mb-3 tracking-wider shadow-sm">
-                    DAY {{ activeDayIndex + 1 }} • {{ currentDayData.date }}
+                <div class="flex justify-between items-center mb-3">
+                    <div class="inline-block bg-[#E3D18A] text-white text-[10px] font-bold px-3 py-1 rounded-full tracking-wider shadow-sm">DAY {{ activeDayIndex + 1 }} • {{ currentDayData.date }}</div>
+                    <span v-if="dbConnected" class="text-[9px] text-green-600 bg-green-50 px-2 py-1 rounded-full flex items-center gap-1"><i data-lucide="cloud" class="w-3 h-3"></i> 已同步</span>
                 </div>
-                <h1 class="text-2xl font-bold text-[#433D3C] leading-tight mb-2">{{ currentDayData.title }}</h1>
-                <p class="text-xs text-gray-500 leading-relaxed mb-4">{{ currentDayData.desc }}</p>
+                
+                <!-- 可編輯標題與描述 -->
+                <div v-if="!isEditingTitle">
+                    <h1 class="text-2xl font-bold text-[#433D3C] leading-tight mb-2" @click="startEditTitle">{{ currentDayData.title }}</h1>
+                    <p class="text-xs text-gray-500 leading-relaxed mb-4" @click="startEditTitle">{{ currentDayData.desc }}</p>
+                </div>
+                <div v-else class="mb-4 space-y-2 animate-in fade-in">
+                    <input v-model="tempTitle.title" class="w-full text-xl font-bold bg-gray-50 border rounded px-2 py-1">
+                    <textarea v-model="tempTitle.desc" class="w-full text-xs bg-gray-50 border rounded px-2 py-1" rows="2"></textarea>
+                    <div class="flex gap-2"><button @click="isEditingTitle = false" class="text-xs bg-gray-100 px-3 py-1 rounded">取消</button><button @click="saveTitle" class="text-xs bg-[#E3D18A] text-white px-3 py-1 rounded font-bold">儲存</button></div>
+                </div>
 
                 <div class="flex flex-wrap gap-2 mb-4">
-                    <span v-for="tag in currentDayData.tags" :key="tag" class="flex items-center gap-1 bg-[#FEF9E7] text-[#8E7F46] px-2 py-1 rounded-lg text-[10px] font-bold border border-[#E3D18A]/30">
-                        <i data-lucide="thumbs-up" class="w-3 h-3"></i> {{ tag }}
-                    </span>
+                    <span v-for="tag in currentDayData.tags" :key="tag" class="flex items-center gap-1 bg-[#FEF9E7] text-[#8E7F46] px-2 py-1 rounded-lg text-[10px] font-bold border border-[#E3D18A]/30"><i data-lucide="thumbs-up" class="w-3 h-3"></i> {{ tag }}</span>
                 </div>
 
                 <!-- 導遊小撇步 (手動編輯版) -->
                 <div class="bg-[#433D3C] text-white p-4 rounded-2xl shadow-lg mb-6 relative overflow-hidden group min-h-[100px] transition-all duration-300">
                     <div class="absolute top-0 right-0 w-16 h-16 bg-white/10 rounded-bl-full pointer-events-none"></div>
-                    
                     <div class="flex justify-between items-start relative z-10 mb-2">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="lightbulb" class="w-4 h-4 text-[#E3D18A]"></i>
-                            <h4 class="text-xs font-bold text-[#E3D18A]">導遊小撇步</h4>
-                        </div>
-                        
-                        <!-- 編輯按鈕 -->
-                        <button v-if="!isEditingTip" @click="startEditTip" class="p-1 text-white/30 hover:text-white/90 hover:bg-white/10 rounded-full transition-all">
-                            <i data-lucide="pencil" class="w-3 h-3"></i>
-                        </button>
+                        <div class="flex items-center gap-2"><i data-lucide="lightbulb" class="w-4 h-4 text-[#E3D18A]"></i><h4 class="text-xs font-bold text-[#E3D18A]">導遊小撇步</h4></div>
+                        <button v-if="!isEditingTip" @click="startEditTip" class="p-1 text-white/30 hover:text-white/90 hover:bg-white/10 rounded-full transition-all"><i data-lucide="pencil" class="w-3 h-3"></i></button>
                     </div>
-
                     <div class="relative z-10 pl-6 border-l-2 border-[#E3D18A]/30 ml-2">
                         <div v-if="!isEditingTip" class="text-xs opacity-90 leading-relaxed prose-tips" v-html="parsedTips"></div>
                         <div v-else class="animate-in fade-in duration-200">
                             <textarea v-model="tempTip" rows="5" class="w-full bg-black/20 text-white text-xs p-2 rounded-lg border border-white/20 focus:border-[#E3D18A] outline-none mb-2 leading-relaxed" placeholder="寫點什麼提醒自己吧..."></textarea>
-                            <div class="flex gap-2 justify-end">
-                                <button @click="isEditingTip = false" class="px-3 py-1 text-[10px] text-gray-400 hover:text-white">取消</button>
-                                <button @click="saveTip" class="px-3 py-1 bg-[#E3D18A] text-[#433D3C] text-[10px] font-bold rounded-full hover:bg-white transition-colors">儲存</button>
-                            </div>
+                            <div class="flex gap-2 justify-end"><button @click="isEditingTip = false" class="px-3 py-1 text-[10px] text-gray-400 hover:text-white">取消</button><button @click="saveTip" class="px-3 py-1 bg-[#E3D18A] text-[#433D3C] text-[10px] font-bold rounded-full hover:bg-white transition-colors">儲存</button></div>
                         </div>
                     </div>
                 </div>
@@ -193,66 +140,68 @@
                 <!-- 天氣卡片 -->
                 <div class="bg-white border border-gray-100 p-4 rounded-2xl shadow-sm mb-2 relative overflow-hidden transition-all duration-300">
                     <div class="flex justify-between items-center mb-3 relative z-10">
-                        <span class="text-xs font-bold text-gray-600 flex items-center gap-1">
-                            <i data-lucide="map-pin" class="w-3 h-3"></i> {{ currentDayData.location }}
-                        </span>
-                        
-                        <!-- 狀態標籤 -->
+                        <span class="text-xs font-bold text-gray-600 flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3"></i> {{ currentDayData.location }}</span>
                         <span v-if="weatherState.status === 'loading'" class="text-[9px] bg-gray-100 text-gray-400 px-2 py-1 rounded-full flex items-center gap-1"><i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> 讀取中</span>
                         <span v-else-if="weatherState.status === 'too_early'" class="text-[9px] bg-gray-100 text-gray-400 px-2 py-1 rounded-full">尚無預報資料</span>
                         <span v-else class="text-[9px] bg-green-50 text-green-600 px-2 py-1 rounded-full border border-green-100 flex items-center gap-1"><i data-lucide="check-circle" class="w-3 h-3"></i> 氣象預報</span>
                     </div>
-
                     <div v-if="weatherState.status === 'available'" class="flex justify-between items-center text-center relative z-10 animate-in fade-in">
-                        <div class="flex flex-col items-center">
-                            <span class="text-[10px] text-gray-400">最低</span>
-                            <i data-lucide="thermometer" class="w-5 h-5 text-blue-300 my-1"></i>
-                            <span class="text-xs font-bold">{{ weatherState.data.min }}°</span>
-                        </div>
+                        <div class="flex flex-col items-center"><span class="text-[10px] text-gray-400">最低</span><i data-lucide="thermometer" class="w-5 h-5 text-blue-300 my-1"></i><span class="text-xs font-bold">{{ weatherState.data.min }}°</span></div>
                         <div class="w-[1px] h-6 bg-gray-100"></div>
-                        <div class="flex flex-col items-center">
-                            <span class="text-[10px] text-gray-400">天氣</span>
-                            <i :data-lucide="getWeatherIcon(weatherState.data.code)" class="w-6 h-6 text-[#E3D18A] my-1"></i>
-                            <span class="text-xs font-bold">{{ weatherState.data.max }}° / {{ weatherState.data.min }}°</span>
-                        </div>
+                        <div class="flex flex-col items-center"><span class="text-[10px] text-gray-400">天氣</span><i :data-lucide="getWeatherIcon(weatherState.data.code)" class="w-6 h-6 text-[#E3D18A] my-1"></i><span class="text-xs font-bold">{{ weatherState.data.max }}° / {{ weatherState.data.min }}°</span></div>
                         <div class="w-[1px] h-6 bg-gray-100"></div>
-                        <div class="flex flex-col items-center">
-                            <span class="text-[10px] text-gray-400">最高</span>
-                            <i data-lucide="sun" class="w-5 h-5 text-orange-300 my-1"></i>
-                            <span class="text-xs font-bold">{{ weatherState.data.max }}°</span>
-                        </div>
+                        <div class="flex flex-col items-center"><span class="text-[10px] text-gray-400">最高</span><i data-lucide="sun" class="w-5 h-5 text-orange-300 my-1"></i><span class="text-xs font-bold">{{ weatherState.data.max }}°</span></div>
                     </div>
-                    <div v-else class="flex flex-col items-center justify-center py-4 text-gray-300 gap-2">
-                        <i data-lucide="calendar-clock" class="w-8 h-8 opacity-50"></i>
-                        <span class="text-[10px]">距離出發日期較遠，暫無準確預報</span>
-                    </div>
+                    <div v-else class="flex flex-col items-center justify-center py-4 text-gray-300 gap-2"><i data-lucide="calendar-clock" class="w-8 h-8 opacity-50"></i><span class="text-[10px]">距離出發日期較遠，暫無準確預報</span></div>
                 </div>
             </div>
 
-            <!-- 時間軸列表 -->
+            <!-- 時間軸列表 (含事件編輯) -->
             <div class="px-4 pb-12">
                 <div class="relative pl-4 border-l-2 border-dashed border-gray-200 ml-2 space-y-6">
                     <div v-for="(event, eIdx) in currentDayData.events" :key="event.id" class="relative pl-6 group">
                         <div class="absolute -left-[9px] top-0 w-4 h-4 rounded-full border-2 border-[#FDFCF8] shadow-sm flex items-center justify-center bg-[#E3D18A]"></div>
-                        <div class="text-xs font-mono font-bold text-[#E3D18A] mb-1">{{ event.time }}</div>
-                        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                            <h3 class="font-bold text-gray-800 text-sm mb-1">{{ event.title }}</h3>
-                            <p class="text-xs text-gray-500 mb-3">{{ event.sub }}</p>
-                            <div class="flex gap-2">
-                                <a :href="event.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.title + ' ' + event.sub)}`" target="_blank" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gray-800 text-white text-[10px] font-medium active:scale-95 transition-transform">
-                                    <i data-lucide="navigation" class="w-3 h-3"></i> 導航
-                                </a>
-                                <button v-if="event.link" class="flex items-center gap-1 px-3 py-1.5 rounded-full border border-gray-200 text-gray-600 text-[10px] font-medium hover:bg-gray-50"><i data-lucide="external-link" class="w-3 h-3"></i> 官網</button>
-                                <button v-if="event.ticket" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E3D18A]/20 text-[#8E7F46] text-[10px] font-medium"><i data-lucide="ticket" class="w-3 h-3"></i> 憑證</button>
+                        
+                        <!-- 顯示模式 -->
+                        <div v-if="editingEventId !== event.id">
+                            <div class="text-xs font-mono font-bold text-[#E3D18A] mb-1">{{ event.time }}</div>
+                            <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:shadow-md transition-shadow relative">
+                                <h3 class="font-bold text-gray-800 text-sm mb-1">{{ event.title }}</h3>
+                                <p class="text-xs text-gray-500 mb-3">{{ event.sub }}</p>
+                                <div class="flex gap-2 flex-wrap">
+                                    <a v-if="event.mapUrl" :href="event.mapUrl" target="_blank" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gray-800 text-white text-[10px] font-medium active:scale-95 transition-transform"><i data-lucide="navigation" class="w-3 h-3"></i> 導航</a>
+                                    <a v-else :href="`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.title + ' ' + event.sub)}`" target="_blank" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gray-800 text-white text-[10px] font-medium active:scale-95 transition-transform"><i data-lucide="navigation" class="w-3 h-3"></i> 導航</a>
+                                    <button v-if="event.link" class="flex items-center gap-1 px-3 py-1.5 rounded-full border border-gray-200 text-gray-600 text-[10px] font-medium hover:bg-gray-50"><i data-lucide="external-link" class="w-3 h-3"></i> 官網</button>
+                                    <button v-if="event.ticket" class="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E3D18A]/20 text-[#8E7F46] text-[10px] font-medium"><i data-lucide="ticket" class="w-3 h-3"></i> 憑證</button>
+                                </div>
+                                <div class="absolute top-2 right-2 flex gap-1">
+                                    <button @click="startEditEvent(event)" class="text-gray-300 hover:text-blue-400 p-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                                    <button @click="deleteEvent(eIdx)" class="text-gray-300 hover:text-red-400 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                                </div>
                             </div>
-                            <div class="absolute top-0 right-0 flex p-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button @click="deleteEvent(eIdx)" class="text-gray-300 hover:text-red-400 p-1"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
+                        </div>
+
+                        <!-- 編輯模式 -->
+                        <div v-else class="bg-white rounded-xl p-3 shadow-md border border-[#E3D18A] animate-in fade-in">
+                            <div class="space-y-2">
+                                <div class="flex gap-2">
+                                    <input v-model="tempEvent.time" class="w-1/3 bg-gray-50 border rounded px-2 py-1 text-xs" placeholder="時間">
+                                    <input v-model="tempEvent.title" class="w-2/3 bg-gray-50 border rounded px-2 py-1 text-xs font-bold" placeholder="標題">
+                                </div>
+                                <input v-model="tempEvent.sub" class="w-full bg-gray-50 border rounded px-2 py-1 text-xs" placeholder="地點/描述">
+                                <input v-model="tempEvent.mapUrl" class="w-full bg-gray-50 border rounded px-2 py-1 text-[10px]" placeholder="Google Maps 連結 (選填)">
+                                <div class="flex gap-2 text-[10px] text-gray-500">
+                                    <label class="flex items-center gap-1"><input type="checkbox" v-model="tempEvent.link"> 官網</label>
+                                    <label class="flex items-center gap-1"><input type="checkbox" v-model="tempEvent.ticket"> 憑證</label>
+                                </div>
+                                <div class="flex gap-2 pt-1">
+                                    <button @click="cancelEditEvent" class="flex-1 py-1.5 bg-gray-100 text-gray-500 rounded text-xs">取消</button>
+                                    <button @click="saveEditEvent(eIdx)" class="flex-1 py-1.5 bg-[#E3D18A] text-white rounded text-xs font-bold">完成</button>
+                                </div>
                             </div>
                         </div>
                     </div>
-                    <button @click="addNewEvent" class="ml-6 w-[calc(100%-1.5rem)] py-3 border border-dashed border-gray-300 rounded-xl text-gray-400 text-xs hover:border-[#E3D18A] hover:text-[#E3D18A] transition-colors flex items-center justify-center gap-2">
-                        <i data-lucide="plus" class="w-3 h-3"></i> 新增行程
-                    </button>
+                    <button @click="addNewEvent" class="ml-6 w-[calc(100%-1.5rem)] py-3 border border-dashed border-gray-300 rounded-xl text-gray-400 text-xs hover:border-[#E3D18A] hover:text-[#E3D18A] transition-colors flex items-center justify-center gap-2"><i data-lucide="plus" class="w-3 h-3"></i> 新增行程</button>
                 </div>
             </div>
         </div>
@@ -260,12 +209,10 @@
         <!-- VIEW: 記帳助手 (雲端同步) -->
         <div v-if="currentView === 'expense'" class="h-full bg-[#FDFCF8] p-6 overflow-y-auto">
             <div class="flex justify-between items-center mb-1">
-                <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2">
-                    <i data-lucide="wallet" class="w-6 h-6 text-[#E3D18A]"></i> 記帳助手
-                </h2>
+                <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2"><i data-lucide="wallet" class="w-6 h-6 text-[#E3D18A]"></i> 記帳助手</h2>
                 <div class="flex gap-2">
-                    <span v-if="!dbConnected" class="text-[10px] text-gray-400 bg-gray-100 px-2 py-1 rounded-full flex items-center gap-1" title="請設定 Firebase 以啟用雲端功能"><i data-lucide="hard-drive" class="w-3 h-3"></i> 本機模式</span>
-                    <span v-else class="text-[10px] text-green-600 bg-green-50 px-2 py-1 rounded-full flex items-center gap-1"><i data-lucide="cloud" class="w-3 h-3"></i> 雲端同步</span>
+                    <span v-if="!dbConnected" class="text-[10px] text-gray-400 bg-gray-100 px-2 py-1 rounded-full flex items-center gap-1" title="請設定 Firebase 以啟用雲端功能"><i data-lucide="hard-drive" class="w-3 h-3"></i> 本機</span>
+                    <span v-else class="text-[10px] text-green-600 bg-green-50 px-2 py-1 rounded-full flex items-center gap-1"><i data-lucide="cloud" class="w-3 h-3"></i> 同步中</span>
                     <button @click="showSettlement" class="bg-gray-800 text-white text-[10px] px-3 py-1.5 rounded-full font-bold flex items-center gap-1 shadow-md active:scale-95 transition-transform">
                         <i data-lucide="calculator" class="w-3 h-3"></i> 結算
                     </button>
@@ -299,289 +246,126 @@
 
             <!-- 輸入區塊 -->
             <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-                <input v-model="newExpense.title" placeholder="品項 (如: 拉麵、機票)" class="w-full bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#E3D18A] outline-none transition-all">
-                
+                <input v-model="newExpense.title" placeholder="品項 (如: 拉麵)" class="w-full bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#E3D18A] outline-none">
                 <div class="flex gap-2">
                     <div class="flex bg-gray-100 rounded-xl p-1 flex-shrink-0">
                         <button @click="newExpense.currency = 'JPY'" 
                             class="px-3 py-2 rounded-lg text-xs font-bold transition-all"
-                            :class="newExpense.currency === 'JPY' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">
-                            ¥
-                        </button>
+                            :class="newExpense.currency === 'JPY' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">¥</button>
                         <button @click="newExpense.currency = 'TWD'" 
                             class="px-3 py-2 rounded-lg text-xs font-bold transition-all"
-                            :class="newExpense.currency === 'TWD' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">
-                            NT$
-                        </button>
+                            :class="newExpense.currency === 'TWD' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">NT$</button>
                     </div>
-
                     <input v-model="newExpense.amount" type="number" placeholder="金額" class="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#E3D18A] outline-none font-mono">
                 </div>
-
                 <div class="bg-gray-50 rounded-xl p-3 space-y-3">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold text-gray-500 w-16">誰先付錢</span>
-                        <select v-model="newExpense.payer" class="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs text-gray-700 outline-none flex-1">
-                            <option v-for="member in members" :key="member" :value="member">{{ member }}</option>
-                            <option value="公費">公費支出</option>
-                        </select>
+                        <select v-model="newExpense.payer" class="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-xs text-gray-700 outline-none flex-1"><option v-for="member in members" :key="member" :value="member">{{ member }}</option><option value="公費">公費支出</option></select>
                     </div>
                     <div class="flex items-start gap-2">
                         <span class="text-xs font-bold text-gray-500 w-16 mt-1.5">分給誰</span>
                         <div class="flex-1 flex flex-wrap gap-2">
                             <button @click="toggleAllSplitters(newExpense)" class="px-2 py-1 rounded-md text-[10px] border transition-colors" :class="newExpense.splitters.length === members.length ? 'bg-[#E3D18A] text-white border-[#E3D18A]' : 'bg-white text-gray-400 border-gray-200'">全選</button>
-                            <button 
-                                v-for="member in members" 
-                                :key="member"
-                                @click="toggleSplitter(newExpense, member)"
-                                class="px-2 py-1 rounded-md text-[10px] border transition-colors"
-                                :class="newExpense.splitters.includes(member) ? 'bg-gray-700 text-white border-gray-700' : 'bg-white text-gray-500 border-gray-200'"
-                            >
-                                {{ member }}
-                            </button>
+                            <button v-for="member in members" :key="member" @click="toggleSplitter(newExpense, member)" class="px-2 py-1 rounded-md text-[10px] border transition-colors" :class="newExpense.splitters.includes(member) ? 'bg-gray-700 text-white border-gray-700' : 'bg-white text-gray-500 border-gray-200'">{{ member }}</button>
                         </div>
                     </div>
                 </div>
-
-                <button @click="addExpense" class="w-full bg-[#433D3C] text-[#E3D18A] font-bold py-3 rounded-xl text-sm shadow-md hover:bg-black transition-colors">
-                    新增紀錄
-                </button>
+                <button @click="addExpense" class="w-full bg-[#433D3C] text-[#E3D18A] font-bold py-3 rounded-xl text-sm shadow-md hover:bg-black transition-colors">新增紀錄</button>
             </div>
 
             <!-- 列表 -->
             <div class="mt-6 space-y-3 pb-20">
                 <h4 class="text-xs font-bold text-gray-400 pl-1">近期支出</h4>
-                <div v-if="expenses.length === 0" class="text-center text-gray-300 text-xs py-4">目前沒有紀錄，試著新增一筆吧！</div>
-                
+                <div v-if="expenses.length === 0" class="text-center text-gray-300 text-xs py-4">目前沒有紀錄</div>
                 <div v-for="ex in expenses" :key="ex.id" class="bg-white p-4 rounded-xl border border-gray-50 transition-all">
-                    
-                    <!-- 顯示模式 -->
                     <div v-if="editingExpenseId !== ex.id" class="flex justify-between items-center group">
                         <div class="flex items-center gap-3">
                             <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-xs text-gray-500 font-bold flex-shrink-0">{{ ex.payer[0] }}</div>
                             <div>
                                 <div class="text-sm font-bold text-gray-800">{{ ex.title }}</div>
-                                <div class="text-[10px] text-gray-400 flex flex-col">
-                                    <span>{{ ex.date }} • {{ ex.payer }} 先付</span>
-                                    <span class="text-gray-300 text-[9px] mt-0.5" v-if="ex.splitters && ex.splitters.length < members.length">
-                                        分給: {{ ex.splitters.join(', ') }}
-                                    </span>
-                                </div>
+                                <div class="text-[10px] text-gray-400 flex flex-col"><span>{{ ex.date }} • {{ ex.payer }} 先付</span><span class="text-gray-300 text-[9px] mt-0.5" v-if="ex.splitters && ex.splitters.length < members.length">分給: {{ ex.splitters.join(', ') }}</span></div>
                             </div>
                         </div>
                         <div class="flex items-center gap-3">
-                            <div class="text-right">
-                                <div class="text-sm font-bold text-gray-800 font-mono">
-                                    {{ ex.currency === 'JPY' ? '¥' : 'NT$' }} {{ Number(ex.amount).toLocaleString() }}
-                                </div>
-                                <div v-if="ex.currency === 'JPY'" class="text-[10px] text-gray-400">
-                                    ≈ NT$ {{ Math.round(ex.amount * exchangeRate).toLocaleString() }}
-                                </div>
-                            </div>
-                            <!-- 編輯/刪除按鈕 -->
-                            <div class="flex flex-col gap-1">
-                                <button @click="startEditExpense(ex)" class="text-gray-300 hover:text-blue-500"><i data-lucide="edit-2" class="w-3.5 h-3.5"></i></button>
-                                <button @click="deleteExpense(ex.id)" class="text-gray-300 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                            </div>
+                            <div class="text-right"><div class="text-sm font-bold text-gray-800 font-mono">{{ ex.currency === 'JPY' ? '¥' : 'NT$' }} {{ Number(ex.amount).toLocaleString() }}</div></div>
+                            <div class="flex flex-col gap-1"><button @click="startEditExpense(ex)" class="text-gray-300 hover:text-blue-500"><i data-lucide="edit-2" class="w-3.5 h-3.5"></i></button><button @click="deleteExpense(ex.id)" class="text-gray-300 hover:text-red-500"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>
                         </div>
                     </div>
-
-                    <!-- 編輯模式 -->
+                    <!-- 支出編輯模式 -->
                     <div v-else class="space-y-3">
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="text-xs font-bold text-[#E3D18A]">編輯支出</span>
-                        </div>
-                        
-                        <input v-model="tempExpense.title" class="w-full bg-gray-50 border-none rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-[#E3D18A] outline-none" placeholder="品項">
-                        
+                        <div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-[#E3D18A]">編輯支出</span></div>
+                        <input v-model="tempExpense.title" class="w-full bg-gray-50 border-none rounded-lg px-3 py-2 text-xs" placeholder="品項">
+                        <div class="flex gap-2"><div class="flex bg-gray-100 rounded-lg p-0.5"><button @click="tempExpense.currency = 'JPY'" class="px-2 py-1.5 rounded-md text-[10px] font-bold" :class="tempExpense.currency === 'JPY' ? 'bg-white text-[#E3D18A]' : 'text-gray-400'">¥</button><button @click="tempExpense.currency = 'TWD'" class="px-2 py-1.5 rounded-md text-[10px] font-bold" :class="tempExpense.currency === 'TWD' ? 'bg-white text-[#E3D18A]' : 'text-gray-400'">NT$</button></div><input v-model="tempExpense.amount" class="flex-1 bg-gray-50 border-none rounded-lg px-3 py-2 text-xs font-mono"></div>
                         <div class="flex gap-2">
-                            <div class="flex bg-gray-100 rounded-lg p-0.5 flex-shrink-0">
-                                <button @click="tempExpense.currency = 'JPY'" 
-                                    class="px-2 py-1.5 rounded-md text-[10px] font-bold transition-all"
-                                    :class="tempExpense.currency === 'JPY' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">¥</button>
-                                <button @click="tempExpense.currency = 'TWD'" 
-                                    class="px-2 py-1.5 rounded-md text-[10px] font-bold transition-all"
-                                    :class="tempExpense.currency === 'TWD' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">NT$</button>
-                            </div>
-                            <input v-model="tempExpense.amount" type="number" class="flex-1 bg-gray-50 border-none rounded-lg px-3 py-2 text-xs focus:ring-1 focus:ring-[#E3D18A] outline-none font-mono">
+                            <select v-model="tempExpense.payer" class="bg-gray-50 rounded-lg px-3 py-2 text-xs text-gray-600 outline-none flex-1"><option v-for="member in members" :key="member" :value="member">{{ member }}</option><option value="公費">公費支出</option></select>
+                            <div class="flex gap-1"><button @click="cancelEditExpense" class="px-3 py-1.5 bg-gray-100 text-gray-500 rounded-lg text-xs font-bold">取消</button><button @click="saveEditExpense" class="px-3 py-1.5 bg-[#433D3C] text-[#E3D18A] rounded-lg text-xs font-bold">儲存</button></div>
                         </div>
-
-                        <div class="flex gap-2">
-                            <select v-model="tempExpense.payer" class="bg-gray-50 rounded-lg px-3 py-2 text-xs text-gray-600 outline-none flex-1">
-                                <option v-for="member in members" :key="member" :value="member">{{ member }}</option>
-                                <option value="公費">公費支出</option>
-                            </select>
-                            <div class="flex gap-1">
-                                <button @click="cancelEditExpense" class="px-3 py-1.5 bg-gray-100 text-gray-500 rounded-lg text-xs font-bold">取消</button>
-                                <button @click="saveEditExpense" class="px-3 py-1.5 bg-[#433D3C] text-[#E3D18A] rounded-lg text-xs font-bold">儲存</button>
-                            </div>
-                        </div>
-
-                        <div class="flex items-start gap-2 bg-gray-50 p-2 rounded-lg">
-                            <span class="text-[10px] font-bold text-gray-500 w-10 mt-1">分攤</span>
-                            <div class="flex-1 flex flex-wrap gap-1">
-                                <button @click="toggleAllSplitters(tempExpense)" class="px-2 py-0.5 rounded text-[10px] border transition-colors" :class="tempExpense.splitters.length === members.length ? 'bg-[#E3D18A] text-white border-[#E3D18A]' : 'bg-white text-gray-400 border-gray-200'">全</button>
-                                <button 
-                                    v-for="member in members" 
-                                    :key="member"
-                                    @click="toggleSplitter(tempExpense, member)"
-                                    class="px-2 py-0.5 rounded text-[10px] border transition-colors"
-                                    :class="tempExpense.splitters.includes(member) ? 'bg-gray-700 text-white border-gray-700' : 'bg-white text-gray-500 border-gray-200'"
-                                >
-                                    {{ member }}
-                                </button>
-                            </div>
-                        </div>
+                        <div class="flex items-start gap-2 bg-gray-50 p-2 rounded-lg"><span class="text-[10px] font-bold text-gray-500 w-10 mt-1">分攤</span><div class="flex-1 flex flex-wrap gap-1"><button @click="toggleAllSplitters(tempExpense)" class="px-2 py-0.5 rounded text-[10px] border" :class="tempExpense.splitters.length === members.length ? 'bg-[#E3D18A] text-white' : 'bg-white text-gray-400'">全</button><button v-for="m in members" :key="m" @click="toggleSplitter(tempExpense, m)" class="px-2 py-0.5 rounded text-[10px] border" :class="tempExpense.splitters.includes(m) ? 'bg-gray-700 text-white' : 'bg-white text-gray-500'">{{ m }}</button></div></div>
                     </div>
-
                 </div>
             </div>
         </div>
 
-        <!-- VIEW: 設定 (Rate Only) -->
+        <!-- VIEW: 設定 (Firebase Config & Rate) -->
         <div v-if="currentView === 'settings'" class="h-full bg-[#FDFCF8] p-6 overflow-y-auto">
-            <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
-                <i data-lucide="settings" class="w-6 h-6 text-[#E3D18A]"></i> 設定
-            </h2>
+            <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2"><i data-lucide="settings" class="w-6 h-6 text-[#E3D18A]"></i> 設定</h2>
             
-            <!-- 匯率設定 -->
+            <!-- Firebase 設定區 -->
             <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm mb-6">
-                <h3 class="text-sm font-bold text-gray-700 mb-2 flex justify-between items-center">
-                    匯率設定
-                    <button @click="fetchExchangeRate" class="text-[10px] bg-blue-50 text-blue-600 px-2 py-1 rounded-full border border-blue-100 flex items-center gap-1 active:scale-95 transition-all">
-                        <i data-lucide="refresh-cw" class="w-3 h-3" :class="{'animate-spin': isRateLoading}"></i> 抓取即時匯率
-                    </button>
-                </h3>
-                <div class="flex items-center gap-3">
-                    <span class="text-xs text-gray-500">1 JPY = </span>
-                    <input type="number" v-model="exchangeRate" step="0.001" class="w-24 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-xs text-center outline-none focus:border-[#E3D18A]">
-                    <span class="text-xs text-gray-500">TWD</span>
-                </div>
-                <p class="text-[10px] text-gray-400 mt-2">
-                    * 預設抓取國際市場中價匯率，可手動修改為您的刷卡匯率。
-                </p>
+                <h3 class="text-sm font-bold text-gray-700 mb-2">Firebase 設定 (雲端同步)</h3>
+                <p class="text-xs text-gray-400 mb-3 leading-relaxed">請貼上您的 Firebase Config JSON (含括號)，讓大家連線到同一個資料庫。如果不輸入，將使用本機模式(資料不會同步)。</p>
+                <textarea v-model="firebaseConfigInput" rows="8" placeholder='{ "apiKey": "...", ... }' class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-[10px] font-mono outline-none focus:border-[#E3D18A] mb-2"></textarea>
+                
+                <!-- 🔴 這裡填入你的 Firebase 設定，方便你自己測試 -->
+                <!-- const firebaseConfig = { apiKey: "...", ... }; -->
+                 const myFirebaseConfig = {
+                apiKey: "AIzaSyDPsTLpK7VaGgJoZk3_Kmqzjia-rOR5fNY",
+  authDomain: "hokkaido-trip-f44e9.firebaseapp.com",
+  projectId: "hokkaido-trip-f44e9",
+  storageBucket: "hokkaido-trip-f44e9.firebasestorage.app",
+  messagingSenderId: "592554790310",
+  appId: "1:592554790310:web:b50f36effd908a872d9367",
+  measurementId: "G-36BG8FB13C"
+            };
+
+                <button @click="saveFirebaseConfig" class="w-full bg-[#433D3C] text-white px-4 py-2 rounded-lg text-xs font-bold">儲存並連線</button>
+                <p v-if="dbConnected" class="text-[10px] text-green-500 mt-2 flex items-center gap-1 justify-center"><i data-lucide="check" class="w-3 h-3"></i> 已連線</p>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
+                <h3 class="text-sm font-bold text-gray-700 mb-2">匯率設定</h3>
+                <div class="flex items-center gap-3"><span class="text-xs text-gray-500">1 JPY = </span><input type="number" v-model="exchangeRate" step="0.001" class="w-24 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-xs text-center outline-none focus:border-[#E3D18A]"><span class="text-xs text-gray-500">TWD</span></div>
+                <button @click="fetchExchangeRate" class="mt-2 text-[10px] text-blue-500 underline flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3 h-3" :class="{'animate-spin': isRateLoading}"></i> 抓取即時匯率</button>
             </div>
         </div>
 
-        <!-- Settlement Modal (結算彈窗 - 雙幣版) -->
+        <!-- Settlement Modal -->
         <div v-if="showSettlementModal" class="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" @click="showSettlementModal = false"></div>
             <div class="bg-white w-full max-w-sm rounded-3xl p-6 relative z-10 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
-                <button @click="showSettlementModal = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-                
-                <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
-                    <i data-lucide="calculator" class="w-5 h-5 text-[#E3D18A]"></i> 雙幣結算報告
-                </h3>
-                
-                <!-- 統計總表 -->
+                <button @click="showSettlementModal = false" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+                <h3 class="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2"><i data-lucide="calculator" class="w-5 h-5 text-[#E3D18A]"></i> 雙幣結算報告</h3>
                 <div class="space-y-4 mb-6">
                     <div v-for="stat in settlementStats" :key="stat.name" class="flex flex-col text-xs border-b border-gray-50 pb-2">
-                        <div class="flex justify-between items-center mb-1">
-                            <span class="font-bold text-gray-800 text-sm">{{ stat.name }}</span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">日幣淨額</span>
-                            <span class="font-mono font-bold" :class="stat.netJPY >= 0 ? 'text-green-500' : 'text-red-500'">
-                                {{ stat.netJPY >= 0 ? '收' : '付' }} ¥{{ Math.abs(stat.netJPY).toLocaleString() }}
-                            </span>
-                        </div>
-                        <div class="flex justify-between">
-                            <span class="text-gray-400">台幣淨額</span>
-                            <span class="font-mono font-bold" :class="stat.netTWD >= 0 ? 'text-green-500' : 'text-red-500'">
-                                {{ stat.netTWD >= 0 ? '收' : '付' }} ${{ Math.abs(stat.netTWD).toLocaleString() }}
-                            </span>
-                        </div>
+                        <div class="flex justify-between items-center mb-1"><span class="font-bold text-gray-800 text-sm">{{ stat.name }}</span></div>
+                        <div class="flex justify-between"><span class="text-gray-400">日幣淨額</span><span class="font-mono font-bold" :class="stat.netJPY >= 0 ? 'text-green-500' : 'text-red-500'">{{ stat.netJPY >= 0 ? '收' : '付' }} ¥{{ Math.abs(stat.netJPY).toLocaleString() }}</span></div>
+                        <div class="flex justify-between"><span class="text-gray-400">台幣淨額</span><span class="font-mono font-bold" :class="stat.netTWD >= 0 ? 'text-green-500' : 'text-red-500'">{{ stat.netTWD >= 0 ? '收' : '付' }} ${{ Math.abs(stat.netTWD).toLocaleString() }}</span></div>
                     </div>
                 </div>
-
-                <!-- 最佳轉帳建議 - 日幣 -->
-                <div class="bg-gray-50 rounded-2xl p-4 mb-3">
-                    <h4 class="text-xs font-bold text-gray-500 mb-3 uppercase tracking-wider flex items-center gap-1">
-                        <i data-lucide="coins" class="w-3 h-3"></i> 日幣轉帳建議 (JPY)
-                    </h4>
-                    <div v-if="transfersJPY.length === 0" class="text-center text-gray-400 text-xs py-1">無日幣帳款</div>
-                    <div v-else class="space-y-2">
-                        <div v-for="(transfer, idx) in transfersJPY" :key="idx" class="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-100 shadow-sm">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-gray-800 text-xs">{{ transfer.from }}</span>
-                                <i data-lucide="arrow-right" class="w-3 h-3 text-gray-300"></i>
-                                <span class="font-bold text-gray-800 text-xs">{{ transfer.to }}</span>
-                            </div>
-                            <span class="font-mono font-bold text-[#E3D18A] text-xs">
-                                ¥{{ transfer.amount.toLocaleString() }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 最佳轉帳建議 - 台幣 -->
-                <div class="bg-gray-50 rounded-2xl p-4">
-                    <h4 class="text-xs font-bold text-gray-500 mb-3 uppercase tracking-wider flex items-center gap-1">
-                        <i data-lucide="banknote" class="w-3 h-3"></i> 台幣轉帳建議 (TWD)
-                    </h4>
-                    <div v-if="transfersTWD.length === 0" class="text-center text-gray-400 text-xs py-1">無台幣帳款</div>
-                    <div v-else class="space-y-2">
-                        <div v-for="(transfer, idx) in transfersTWD" :key="idx" class="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-100 shadow-sm">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-gray-800 text-xs">{{ transfer.from }}</span>
-                                <i data-lucide="arrow-right" class="w-3 h-3 text-gray-300"></i>
-                                <span class="font-bold text-gray-800 text-xs">{{ transfer.to }}</span>
-                            </div>
-                            <span class="font-mono font-bold text-[#E3D18A] text-xs">
-                                ${{ transfer.amount.toLocaleString() }}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <button @click="showSettlementModal = false" class="w-full mt-6 bg-[#433D3C] text-white py-3 rounded-xl font-bold text-sm">
-                    關閉
-                </button>
+                <div class="bg-gray-50 rounded-2xl p-4 mb-3"><h4 class="text-xs font-bold text-gray-500 mb-3 uppercase tracking-wider flex items-center gap-1"><i data-lucide="coins" class="w-3 h-3"></i> 日幣轉帳建議</h4><div v-if="transfersJPY.length === 0" class="text-center text-gray-400 text-xs py-1">無日幣帳款</div><div v-else class="space-y-2"><div v-for="(transfer, idx) in transfersJPY" :key="idx" class="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-100 shadow-sm"><div class="flex items-center gap-2"><span class="font-bold text-gray-800 text-xs">{{ transfer.from }}</span><i data-lucide="arrow-right" class="w-3 h-3 text-gray-300"></i><span class="font-bold text-gray-800 text-xs">{{ transfer.to }}</span></div><span class="font-mono font-bold text-[#E3D18A] text-xs">¥{{ transfer.amount.toLocaleString() }}</span></div></div></div>
+                <div class="bg-gray-50 rounded-2xl p-4"><h4 class="text-xs font-bold text-gray-500 mb-3 uppercase tracking-wider flex items-center gap-1"><i data-lucide="banknote" class="w-3 h-3"></i> 台幣轉帳建議</h4><div v-if="transfersTWD.length === 0" class="text-center text-gray-400 text-xs py-1">無台幣帳款</div><div v-else class="space-y-2"><div v-for="(transfer, idx) in transfersTWD" :key="idx" class="flex items-center justify-between bg-white p-2 rounded-lg border border-gray-100 shadow-sm"><div class="flex items-center gap-2"><span class="font-bold text-gray-800 text-xs">{{ transfer.from }}</span><i data-lucide="arrow-right" class="w-3 h-3 text-gray-300"></i><span class="font-bold text-gray-800 text-xs">{{ transfer.to }}</span></div><span class="font-mono font-bold text-[#E3D18A] text-xs">${{ transfer.amount.toLocaleString() }}</span></div></div></div>
+                <button @click="showSettlementModal = false" class="w-full mt-6 bg-[#433D3C] text-white py-3 rounded-xl font-bold text-sm">關閉</button>
             </div>
         </div>
 
         <!-- VIEW: 緊急求助 -->
         <div v-if="currentView === 'emergency'" class="h-full bg-[#433D3C] text-white p-6 overflow-y-auto">
-             <h2 class="text-2xl font-bold mb-2 flex items-center gap-2 text-red-400">
-                <i data-lucide="plus-square" class="w-6 h-6"></i> 緊急求助
-            </h2>
+             <h2 class="text-2xl font-bold mb-2 flex items-center gap-2 text-red-400"><i data-lucide="plus-square" class="w-6 h-6"></i> 緊急求助</h2>
             <div class="space-y-4">
-                <a href="tel:110" class="block bg-red-900/30 border border-red-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform">
-                    <div>
-                        <h3 class="text-lg font-bold text-red-400 mb-1">警察局</h3>
-                        <p class="text-xs text-red-200/60">犯罪、事故、遺失物品</p>
-                    </div>
-                    <div class="bg-red-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-red-900/50">
-                        <i data-lucide="phone" class="w-4 h-4"></i> 110
-                    </div>
-                </a>
-                <a href="tel:119" class="block bg-orange-900/30 border border-orange-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform">
-                    <div>
-                        <h3 class="text-lg font-bold text-orange-400 mb-1">救護車 / 消防</h3>
-                        <p class="text-xs text-orange-200/60">受傷、急病、火災</p>
-                    </div>
-                    <div class="bg-orange-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-orange-900/50">
-                        <i data-lucide="phone" class="w-4 h-4"></i> 119
-                    </div>
-                </a>
-                <a href="tel:+81112314461" class="block bg-blue-900/30 border border-blue-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform">
-                    <div>
-                        <h3 class="text-lg font-bold text-blue-400 mb-1">台灣駐札幌辦事處</h3>
-                        <p class="text-xs text-blue-200/60">護照遺失、急難救助</p>
-                    </div>
-                    <div class="bg-blue-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-blue-900/50">
-                        <i data-lucide="phone" class="w-4 h-4"></i> 撥打
-                    </div>
-                </a>
-                <div class="mt-6 bg-yellow-900/20 border border-yellow-900/30 p-4 rounded-xl">
-                    <div class="flex items-center gap-2 mb-2 text-yellow-500">
-                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-                        <span class="text-xs font-bold">緊急聯絡手機 (非上班時間)</span>
-                    </div>
-                    <p class="text-xl font-mono text-yellow-100 font-bold ml-6">+81-80-1460-2568</p>
-                </div>
+                <a href="tel:110" class="block bg-red-900/30 border border-red-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform"><div><h3 class="text-lg font-bold text-red-400 mb-1">警察局</h3><p class="text-xs text-red-200/60">犯罪、事故</p></div><div class="bg-red-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg"><i data-lucide="phone" class="w-4 h-4"></i> 110</div></a>
+                <a href="tel:119" class="block bg-orange-900/30 border border-orange-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform"><div><h3 class="text-lg font-bold text-orange-400 mb-1">救護車 / 消防</h3><p class="text-xs text-orange-200/60">急病、火災</p></div><div class="bg-orange-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg"><i data-lucide="phone" class="w-4 h-4"></i> 119</div></a>
+                <a href="tel:+81112314461" class="block bg-blue-900/30 border border-blue-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform"><div><h3 class="text-lg font-bold text-blue-400 mb-1">台灣駐札幌辦事處</h3><p class="text-xs text-blue-200/60">急難救助</p></div><div class="bg-blue-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-blue-900/50"><i data-lucide="phone" class="w-4 h-4"></i> 撥打</div></a>
             </div>
         </div>
 
@@ -589,165 +373,40 @@
 </div>
 
 <script type="module">
-    // 確保從 window 中解構出正確的函數
-    const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query } = window.firebaseModules;
+    const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query, setDoc, getDoc } = window.firebaseModules;
     const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
 
     createApp({
         setup() {
-            // Vue Refs
             const currentView = ref('itinerary');
             const activeDayIndex = ref(0);
-            const exchangeRate = ref(0.22); // Default fallback
+            const exchangeRate = ref(0.22);
             const isRateLoading = ref(false);
+            
+            // 編輯相關
             const isEditingTip = ref(false);
             const tempTip = ref('');
+            const editingEventId = ref(null);
+            const tempEvent = ref({});
             const editingExpenseId = ref(null);
             const tempExpense = ref({});
+            const isEditingTitle = ref(false);
+            const tempTitle = ref({title: '', desc: ''});
+
+            // 記帳與設定
+            const firebaseConfigInput = ref(localStorage.getItem('hokkaido_firebase_config') || '');
+            const dbConnected = ref(false);
             const showSettlementModal = ref(false);
             const settlementStats = ref([]);
             const transfersJPY = ref([]);
             const transfersTWD = ref([]);
             const weatherState = ref({ status: 'loading', data: null });
-            const dbConnected = ref(false);
 
-            // Data
             const members = ref(['李家森', '季芳', '彭柏儒', '林宇恩', '溫少維', '陳怡璇']);
             const expenses = ref([]);
             const newExpense = ref({ title: '', amount: '', payer: '李家森', currency: 'JPY', splitters: [...members.value] });
-            const itinerary = ref([
-                { 
-                    date: "3/8 (日)", shortDate: "3/8", title: "札幌集合 / 怡璇洞爺湖", 
-                    desc: "怡璇前往洞爺湖一日遊，其他人抵達札幌後自由逛街。晚上全體匯合。", 
-                    location: "札幌市區", lat: 43.0618, lon: 141.3545,
-                    tags: ["草莓和牛", "洞爺湖", "集合"],
-                    tips: "怡璇 08:00 記得準時到札幌北口集合！其他人下機後先去飯店或置物櫃放行李。晚上 19:00 怡璇回來後，大家一起去 AEON 掃貨，熟食區可能會有打折喔！",
-                    events: [
-                        { id: 1, time: "08:00", title: "怡璇 Klook 集合", sub: "札幌站北口", link: false, ticket: true },
-                        { id: 2, time: "15:00", title: "本團抵達市區", sub: "放行李/逛街", link: false, ticket: false },
-                        { id: 3, time: "19:00", title: "札幌北口匯合", sub: "等待怡璇", link: false, ticket: false },
-                        { id: 4, time: "20:00", title: "AEON 麻生店", sub: "買草莓和牛", link: false, ticket: false },
-                        { id: 5, time: "22:00", title: "札幌住宿 Check-in", sub: "點我導航", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: true },
-                    ]
-                },
-                { 
-                    date: "3/9 (一)", shortDate: "3/9", title: "旭川動物園一日遊", 
-                    desc: "Klook 巴士行程：旭山動物園、青池、白鬚瀑布、精靈陽台。", 
-                    location: "旭川", lat: 43.7706, lon: 142.3649,
-                    tags: ["企鵝", "成吉思汗", "夜聖代"],
-                    tips: "集合時間 08:10 很早，千萬別遲到！動物園戶外很冷，暖暖包貼腳底。成吉思汗預約費 500 日圓記得算在公費。",
-                    events: [
-                        { id: 6, time: "08:10", title: "JR 札幌站北口", sub: "集合", link: false, ticket: true },
-                        { id: 7, time: "11:00", title: "旭山動物園", sub: "企鵝散步", link: false, ticket: true },
-                        { id: 8, time: "17:50", title: "大通站解散", sub: "回到札幌", link: false, ticket: false },
-                        { id: 9, time: "18:30", title: "成吉思汗羊肉", sub: "預約 18:30 (預付500)", link: true, ticket: false },
-                        { id: 10, time: "20:30", title: "夜巴菲 Parfaiteria Pal", sub: "吃甜點", link: true, ticket: false },
-                        { id: 99, time: "22:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
-                    ]
-                },
-                { 
-                    date: "3/10 (二)", shortDate: "3/10", title: "手稻滑雪初體驗", 
-                    desc: "前往距離札幌最近的手稻滑雪場，享受滑雪樂趣。", 
-                    location: "手稻滑雪場", lat: 43.0906, lon: 141.2056,
-                    tags: ["滑雪", "手稻", "晚餐"],
-                    tips: "JR 轉巴士時間接駁比較緊，下車動作要快。滑雪場風大，護目鏡和手套要戴好。回程巴士有 17:15 或 18:25 兩班，看體力決定。",
-                    events: [
-                        { id: 11, time: "08:00", title: "札幌車站", sub: "往 JR 手稻", link: false, ticket: true },
-                        { id: 12, time: "08:30", title: "JR 手稻站", sub: "轉巴士", link: false, ticket: true },
-                        { id: 13, time: "08:50", title: "手稻滑雪場", sub: "一日券 6200", link: false, ticket: true },
-                        { id: 14, time: "17:15", title: "回程巴士", sub: "或 18:25", link: false, ticket: false },
-                        { id: 15, time: "19:00", title: "回札幌晚餐", sub: "自由覓食", link: false, ticket: false },
-                        { id: 100, time: "21:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
-                    ]
-                },
-                { 
-                    date: "3/11 (三)", shortDate: "3/11", title: "札幌美食自由行", 
-                    desc: "自由活動，與宇恩季芳匯合。米其林拉麵與鹽味燒肉。", 
-                    location: "札幌", lat: 43.0618, lon: 141.3545,
-                    tags: ["一粒庵", "炭や", "匯合"],
-                    tips: "今天就是吃貨行程！一粒庵和炭や都預約好了，準時到就好。狸小路買伴手禮的好時機。",
-                    events: [
-                        { id: 16, time: "10:00", title: "自由活動", sub: "宇恩季芳匯合", link: false, ticket: false },
-                        { id: 17, time: "12:00", title: "札幌一粒庵", sub: "拉麵午餐 (預約)", link: true, ticket: false },
-                        { id: 18, time: "17:00", title: "塩ホルモン 炭や", sub: "札幌驛西口 (預約)", link: true, ticket: false },
-                        { id: 101, time: "20:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
-                    ]
-                },
-                { 
-                    date: "3/12 (四)", shortDate: "3/12", title: "前進二世谷", 
-                    desc: "退房後最後一次超市補給，包車前往二世谷雪場住宿。", 
-                    location: "二世谷", lat: 42.8631, lon: 140.6989,
-                    tags: ["包車", "草莓和牛", "雪具"],
-                    tips: "10:00 準時退房！超市買好這幾天要煮的食材（草莓、和牛、飲料）。包車時間較長，暈車藥準備好。",
-                    events: [
-                        { id: 19, time: "10:00", title: "退房 / 超市採買", sub: "最後補給", link: false, ticket: false },
-                        { id: 20, time: "11:30", title: "包車出發", sub: "前往雪場 (2.5hr)", link: false, ticket: true },
-                        { id: 21, time: "15:00", title: "雪場住宿 Check-in", sub: "點我導航", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: true },
-                        { id: 22, time: "16:00", title: "租借雪具", sub: "試裝", link: false, ticket: true },
-                    ]
-                },
-                { 
-                    date: "3/13 (五)", shortDate: "3/13", title: "二世谷滑雪 Day 1", 
-                    desc: "3日全山雪票啟用！盡情享受粉雪。", 
-                    location: "二世谷", lat: 42.8631, lon: 140.6989,
-                    tags: ["滑雪", "全山券"],
-                    tips: "全山雪票記得收好。第一天滑雪別太衝，先適應雪況。晚上可以煮火鍋趴體！",
-                    events: [
-                        { id: 23, time: "09:00", title: "滑雪 Day 1", sub: "全山通票 (33200)", link: false, ticket: true },
-                        { id: 102, time: "17:00", title: "回雪場住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: false }
-                    ] 
-                },
-                { 
-                    date: "3/14 (六)", shortDate: "3/14", title: "二世谷滑雪 Day 2", 
-                    desc: "繼續挑戰不同雪道，享受二世谷美景。", 
-                    location: "二世谷", lat: 42.8631, lon: 140.6989,
-                    tags: ["滑雪"],
-                    tips: "第二天肌肉可能會痠痛，滑雪前暖身要做足。中午可以在山頂餐廳吃飯看風景。",
-                    events: [
-                        { id: 24, time: "09:00", title: "滑雪 Day 2", sub: "全山通票", link: false, ticket: true },
-                        { id: 103, time: "17:00", title: "回雪場住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: false }
-                    ]
-                },
-                { 
-                    date: "3/15 (日)", shortDate: "3/15", title: "二世谷滑雪 Day 3", 
-                    desc: "最後一天滑雪日，把握時間！", 
-                    location: "二世谷", lat: 42.8631, lon: 140.6989,
-                    tags: ["滑雪"],
-                    tips: "最後一天了！滑完記得把雪具整理好歸還。晚上要把行李打包好，明天一早要退房。",
-                    events: [
-                        { id: 25, time: "09:00", title: "滑雪 Day 3", sub: "全山通票", link: false, ticket: true },
-                        { id: 104, time: "17:00", title: "回雪場住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: false }
-                    ]
-                },
-                { 
-                    date: "3/16 (一)", shortDate: "3/16", title: "返回札幌/千歲", 
-                    desc: "退房還雪具，包車回札幌市中心自由活動，晚上前往千歲住宿。", 
-                    location: "千歲", lat: 42.8174, lon: 141.6530,
-                    tags: ["包車", "Est Est Est", "千歲"],
-                    tips: "早上 10:00 車子就來了，行李要準時推出來。Est Est Est 可以寄放行李。晚上 22:00 集合去千歲，別逛太晚錯過車。",
-                    events: [
-                        { id: 26, time: "10:00", title: "退房 / 還雪具", sub: "包車回札幌 (13500)", link: false, ticket: true },
-                        { id: 27, time: "13:00", title: "札幌市區", sub: "自由活動 (Est Est Est放行李)", link: false, ticket: false },
-                        { id: 28, time: "22:00", title: "集合前往千歲", sub: "移動", link: false, ticket: false },
-                        { id: 29, time: "23:00", title: "千歲住宿 Check-in", sub: "點我導航", mapUrl: "https://maps.app.goo.gl/VbR1HdxpNXFNNunB6?g_st=com.google.maps.preview.copy", link: false, ticket: true },
-                    ]
-                }
-            ]);
 
-            // Computed
-            const currentDayData = computed(() => itinerary.value[activeDayIndex.value]);
-            const totalRealJPY = computed(() => expenses.value.filter(e => e.currency === 'JPY').reduce((sum, e) => sum + Number(e.amount), 0));
-            const totalRealTWD = computed(() => expenses.value.filter(e => e.currency === 'TWD').reduce((sum, e) => sum + Number(e.amount), 0));
-            const grandTotalInTWD = computed(() => Math.round(totalRealTWD.value + totalRealJPY.value * exchangeRate.value));
-            const targetDate = new Date('2026-03-08');
-            const daysRemaining = computed(() => { const today = new Date(); return Math.ceil((targetDate - today) / (1000 * 60 * 60 * 24)); });
-            const parsedTips = computed(() => currentDayData.value.tips ? marked.parse(currentDayData.value.tips) : '暫無小撇步');
-
-            // Firebase Logic (Dual Mode)
-            let db;
-            let appId = 'hokkaido-2026'; // default local app id
-
-            // 🔴 你的 Firebase 設定
+            // 🔴 你的 Firebase Config (寫死在程式碼裡，方便大家使用)
             const myFirebaseConfig = {
                 apiKey: "AIzaSyDPsTLpK7VaGgJoZk3_Kmqzjia-rOR5fNY",
                 authDomain: "hokkaido-trip-f44e9.firebaseapp.com",
@@ -758,137 +417,225 @@
                 measurementId: "G-36BG8FB13C"
             };
 
-            onMounted(async () => {
-                lucide.createIcons();
-                // 自動抓取匯率
-                fetchExchangeRate();
-
-                try {
-                    // 優先使用環境變數 (預覽用)，如果沒有就用上面填的 (GitHub 用)
-                    const envConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
-                    const firebaseConfig = envConfig.apiKey ? envConfig : myFirebaseConfig;
-                    
-                    // 檢查是否有有效的設定
-                    if (!firebaseConfig.apiKey || firebaseConfig.apiKey === "YOUR_API_KEY") {
-                        throw new Error("Running in local/offline mode");
-                    }
-                    
-                    const app = initializeApp(firebaseConfig);
-                    const auth = getAuth(app);
-                    db = getFirestore(app);
-                    appId = typeof __app_id !== 'undefined' ? __app_id : 'hokkaido-2026';
-
-                    // 優先使用 token 登入，否則匿名登入
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                         await signInWithCustomToken(auth, __initial_auth_token);
-                    } else {
-                         await signInAnonymously(auth);
-                    }
-
-                    onAuthStateChanged(auth, (user) => {
-                        if (user) {
-                            dbConnected.value = true;
-                            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'expenses'), 
-                            (snapshot) => {
-                                const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-                                data.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-                                expenses.value = data;
-                            },
-                            (error) => {
-                                console.error("Firestore Access Error:", error);
-                                // 權限不足時切換回本機模式，避免卡死
-                                if (error.code === 'permission-denied') {
-                                    dbConnected.value = false; 
-                                }
-                            });
-                        }
-                    });
-                } catch (e) {
-                    console.log("Fallback to Local Mode");
+            // 預設行程資料 (如果雲端沒有資料時使用)
+            const defaultItinerary = [
+                { 
+                    date: "3/8 (日)", shortDate: "3/8", title: "札幌集合 / 怡璇洞爺湖", 
+                    desc: "怡璇 Klook 洞爺湖一日遊，其他人札幌市區自由活動。", location: "札幌市區", lat: 43.0618, lon: 141.3545, tags: ["草莓和牛", "集合"],
+                    tips: "⚠️ 怡璇 08:00 札幌北口集合，別遲到！\n🎒 其他人下機後先找置物櫃或去飯店放行李。\n🍖 晚餐自理，19:00 等怡璇回來後一起 Check-in。\n🍓 晚上 AEON 集合買爆草莓和牛！",
+                    events: [
+                        { id: 1, time: "08:00", title: "怡璇集合", sub: "札幌站北口 (Klook 洞爺湖)", link: false, ticket: true },
+                        { id: 2, time: "15:00", title: "本團抵達", sub: "放行李/逛街", link: false, ticket: false },
+                        { id: 3, time: "19:00", title: "札幌北口匯合", sub: "等待怡璇入住", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: true },
+                        { id: 4, time: "20:00", title: "AEON 麻生店", sub: "買草莓和牛", link: false, ticket: false },
+                        { id: 5, time: "22:00", title: "就寢", sub: "22點前入住", link: false, ticket: false }
+                    ]
+                },
+                { 
+                    date: "3/9 (一)", shortDate: "3/9", title: "旭川動物園一日遊", 
+                    desc: "Klook 巴士行程：旭山動物園、青池、白鬚瀑布。", location: "旭川", lat: 43.7706, lon: 142.3649, tags: ["企鵝", "成吉思汗"],
+                    tips: "⏰ 08:10 集合很早，鬧鐘多設幾個！\n🧣 動物園戶外很冷，暖暖包貼腳底。\n💴 成吉思汗預約費 500 日圓，記得記公帳。",
+                    events: [
+                        { id: 6, time: "08:10", title: "集合出發", sub: "札幌站北口 (Klook)", link: false, ticket: true },
+                        { id: 7, time: "11:00", title: "旭山動物園", sub: "企鵝散步", link: false, ticket: true },
+                        { id: 8, time: "17:50", title: "解散", sub: "大通站 31 號出口", link: false, ticket: false },
+                        { id: 9, time: "18:30", title: "成吉思汗羊肉", sub: "預約 18:30 (預付500)", link: true, ticket: false },
+                        { id: 10, time: "20:30", title: "夜巴菲", sub: "Parfaiteria Pal", link: true, ticket: false },
+                        { id: 99, time: "22:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                    ]
+                },
+                { 
+                    date: "3/10 (二)", shortDate: "3/10", title: "手稻滑雪初體驗", 
+                    desc: "前往手稻滑雪場，享受滑雪樂趣。", location: "手稻", lat: 43.0906, lon: 141.2056, tags: ["滑雪", "手稻"],
+                    tips: "🚌 08:00 札幌車站往 JR 手稻，08:30 手稻站轉巴士。\n🎫 一日雪票 6200 日圓。\n🚌 回程巴士 17:15 或 18:25 (JR 手稻站)。",
+                    events: [
+                        { id: 11, time: "08:00", title: "札幌車站", sub: "往 JR 手稻", link: false, ticket: true },
+                        { id: 12, time: "08:30", title: "JR 手稻站", sub: "轉巴士", link: false, ticket: true },
+                        { id: 13, time: "08:50", title: "手稻滑雪場", sub: "一日券 6200", link: false, ticket: true },
+                        { id: 14, time: "17:15", title: "回程巴士", sub: "或 18:25", link: false, ticket: false },
+                        { id: 15, time: "19:00", title: "回札幌晚餐", sub: "自由覓食", link: false, ticket: false },
+                        { id: 100, time: "21:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                    ]
+                },
+                { 
+                    date: "3/11 (三)", shortDate: "3/11", title: "札幌美食日", 
+                    desc: "自由活動，與宇恩季芳匯合。米其林拉麵與鹽味燒肉。", location: "札幌", lat: 43.0618, lon: 141.3545, tags: ["一粒庵", "炭や"],
+                    tips: "🍜 一粒庵拉麵已預約，請準時。\n🥩 晚上五點炭や，鹽味ホルモン必點！\n🛍️ 今天是市區採買日，可以逛狸小路。",
+                    events: [
+                        { id: 16, time: "10:00", title: "自由活動", sub: "宇恩季芳匯合", link: false, ticket: false },
+                        { id: 17, time: "12:00", title: "一粒庵拉麵", sub: "午餐 (預約)", link: true, ticket: false },
+                        { id: 18, time: "17:00", title: "塩ホルモン 炭や", sub: "札幌驛西口 (預約)", link: true, ticket: false },
+                        { id: 101, time: "20:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                    ]
+                },
+                { 
+                    date: "3/12 (四)", shortDate: "3/12", title: "前進二世谷", 
+                    desc: "超市補給，包車前往二世谷。", location: "二世谷", lat: 42.8631, lon: 140.6989, tags: ["包車", "雪具"],
+                    tips: "⏰ 10:00 退房！\n🛒 超市補貨：草莓、和牛、飲料、零食。\n💊 包車 2.5 小時，會暈車的記得吃藥。",
+                    events: [
+                        { id: 19, time: "10:00", title: "退房 / 超市", sub: "最後補給", link: false, ticket: false },
+                        { id: 20, time: "11:30", title: "包車出發", sub: "往二世谷 (2.5hr)", link: false, ticket: true },
+                        { id: 21, time: "15:00", title: "雪場住宿", sub: "Check-in", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: true },
+                        { id: 22, time: "16:00", title: "租雪具", sub: "試裝", link: false, ticket: true }
+                    ]
+                },
+                { 
+                    date: "3/13 (五)", shortDate: "3/13", title: "二世谷滑雪 Day 1", 
+                    desc: "二世谷全山滑雪。", location: "二世谷", lat: 42.8631, lon: 140.6989, tags: ["滑雪", "全山券"], 
+                    tips: "🏂 全山雪票 33200 (3日)，票卡收好別弄丟。\n🧴 記得擦防曬，雪地反光很強。\n🍲 晚上來煮火鍋吧！",
+                    events: [
+                        { id: 23, time: "09:00", title: "滑雪 Day 1", sub: "全山通票", link: false, ticket: true },
+                        { id: 102, time: "17:00", title: "回雪場住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                    ] 
+                },
+                { 
+                    date: "3/14 (六)", shortDate: "3/14", title: "二世谷滑雪 Day 2", 
+                    desc: "二世谷全山滑雪。", location: "二世谷", lat: 42.8631, lon: 140.6989, tags: ["滑雪"], 
+                    tips: "💪 第二天容易痠痛，滑雪前暖身要做足。\n🍛 中午可以在山頂餐廳吃飯。",
+                    events: [
+                        { id: 24, time: "09:00", title: "滑雪 Day 2", sub: "全山通票", link: false, ticket: true },
+                        { id: 103, time: "17:00", title: "回雪場住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                    ] 
+                },
+                { 
+                    date: "3/15 (日)", shortDate: "3/15", title: "二世谷滑雪 Day 3", 
+                    desc: "二世谷全山滑雪。", location: "二世谷", lat: 42.8631, lon: 140.6989, tags: ["滑雪"], 
+                    tips: "🔚 最後一天滑雪，注意安全別受傷。\n🎒 晚上記得整理行李，把租借的雪具歸還。",
+                    events: [
+                        { id: 25, time: "09:00", title: "滑雪 Day 3", sub: "全山通票", link: false, ticket: true },
+                        { id: 104, time: "17:00", title: "回雪場住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/5seVVTSbvkUd6Ron8?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                    ] 
+                },
+                { 
+                    date: "3/16 (一)", shortDate: "3/16", title: "返回千歲", 
+                    desc: "包車回札幌，晚上移動至千歲。", location: "千歲", lat: 42.8174, lon: 141.6530, tags: ["包車", "千歲"],
+                    tips: "🚕 10:00 退房、包車回札幌 (來回車資 13500)。\n🧳 札幌自由活動，行李寄放在 Est Est Est。\n🕙 22:00 集合前往千歲住宿，別逛太晚！",
+                    events: [
+                        { id: 26, time: "10:00", title: "退房/包車", sub: "回札幌 (13500)", link: false, ticket: true },
+                        { id: 27, time: "13:00", title: "札幌自由行", sub: "Est Est Est 放行李", link: false, ticket: false },
+                        { id: 28, time: "22:00", title: "集合", sub: "前往千歲", link: false, ticket: false },
+                        { id: 29, time: "23:00", title: "千歲住宿", sub: "Check-in", mapUrl: "https://maps.app.goo.gl/VbR1HdxpNXFNNunB6?g_st=com.google.maps.preview.copy", link: false, ticket: true }
+                    ]
                 }
-            });
-
-            // Methods
-            const switchDay = (index) => { currentView.value = 'itinerary'; activeDayIndex.value = index; isEditingTip.value = false; };
-            const getDayIcon = (index) => { if (index === 0 || index === 8) return 'plane'; if (index === 1 || index === 2 || index === 4) return 'bus'; if (index >= 5 && index <= 7) return 'snowflake'; return 'map-pin'; };
-            const getWeatherIcon = (w) => { if (w === 'snow') return 'snowflake'; if (w === 'sun') return 'sun'; if (w === 'cloudy') return 'cloud'; return 'cloud'; };
+            ];
             
-            // New: Add Day Feature
-            const addNewDay = () => {
-                const startDate = new Date('2026-03-08');
-                const nextDate = new Date(startDate);
-                nextDate.setDate(startDate.getDate() + itinerary.value.length);
-                const dayOfWeek = ['日', '一', '二', '三', '四', '五', '六'][nextDate.getDay()];
-                const formattedDate = `${nextDate.getMonth() + 1}/${nextDate.getDate()} (${dayOfWeek})`;
-                const shortDate = `${nextDate.getMonth() + 1}/${nextDate.getDate()}`;
-                
-                itinerary.value.push({
-                    date: formattedDate,
-                    shortDate: shortDate,
-                    title: "自由安排",
-                    desc: "點擊新增行程開始規劃這一天...",
-                    location: "待定",
-                    temp: 0, tempLow: 0, tempHigh: 0, weather: "sun",
-                    tags: [], tips: "",
-                    events: []
-                });
-                switchDay(itinerary.value.length - 1);
-            };
+            const itinerary = ref([...defaultItinerary]); // Initialize with defaults
 
-            // Remove last day
-            const removeLastDay = () => {
-                if (itinerary.value.length <= 1) return;
-                if(confirm("確定要刪除最後一天 (Day " + itinerary.value.length + ") 的行程嗎？此動作無法復原喔！")) {
-                    itinerary.value.pop();
-                    if (activeDayIndex.value >= itinerary.value.length) {
-                        activeDayIndex.value = itinerary.value.length - 1;
-                    }
+            // Computed
+            const currentDayData = computed(() => itinerary.value[activeDayIndex.value]);
+            const totalRealJPY = computed(() => expenses.value.filter(e => e.currency === 'JPY').reduce((sum, e) => sum + Number(e.amount), 0));
+            const totalRealTWD = computed(() => expenses.value.filter(e => e.currency === 'TWD').reduce((sum, e) => sum + Number(e.amount), 0));
+            const grandTotalInTWD = computed(() => Math.round(totalRealTWD.value + totalRealJPY.value * exchangeRate.value));
+            const targetDate = new Date('2026-03-08');
+            const daysRemaining = computed(() => { const today = new Date(); return Math.ceil((targetDate - today) / (1000 * 60 * 60 * 24)); });
+            const parsedTips = computed(() => marked.parse(currentDayData.value.tips || ''));
+
+            // Firebase Logic
+            let db, appId = 'hokkaido-2026';
+
+            const initFirebase = () => {
+                // 這裡改成直接讀取寫死的 Config
+                if (myFirebaseConfig.apiKey) {
+                    try {
+                        const app = initializeApp(myFirebaseConfig);
+                        const auth = getAuth(app);
+                        db = getFirestore(app);
+
+                        signInAnonymously(auth);
+                        onAuthStateChanged(auth, (user) => {
+                            if (user) {
+                                dbConnected.value = true;
+                                // 1. 監聽記帳
+                                onSnapshot(collection(db, 'expenses'), (snap) => {
+                                    expenses.value = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => b.createdAt - a.createdAt);
+                                });
+                                // 2. 監聽行程 (單一文件)
+                                onSnapshot(doc(db, 'plans', 'itinerary'), (docSnap) => {
+                                    if (docSnap.exists()) {
+                                        itinerary.value = docSnap.data().days;
+                                    } else {
+                                        // 如果雲端沒資料，把預設資料寫上去
+                                        setDoc(doc(db, 'plans', 'itinerary'), { days: defaultItinerary });
+                                    }
+                                });
+                            }
+                        });
+                    } catch (e) { console.error("Firebase Init Failed", e); alert("Firebase 連線失敗"); }
                 }
             };
 
-            const addNewEvent = () => itinerary.value[activeDayIndex.value].events.push({ id: Date.now(), time: "12:00", title: "新行程", sub: "地點", link: false, ticket: false });
-            const deleteEvent = (index) => { if(confirm("確定刪除？")) itinerary.value[activeDayIndex.value].events.splice(index, 1); };
-            const toggleSplitter = (obj, m) => { const idx = obj.splitters.indexOf(m); idx > -1 ? obj.splitters.splice(idx, 1) : obj.splitters.push(m); };
-            const toggleAllSplitters = (obj) => { obj.splitters = obj.splitters.length === members.value.length ? [] : [...members.value]; };
+            const saveFirebaseConfig = () => { 
+                // 已經改為寫死，此函數保留給 UI 調用但不做邏輯
+                alert("已改為程式碼內建設定，無需手動儲存");
+            };
+            
+            // Sync Itinerary to Firebase
+            const saveItinerary = () => {
+                if (dbConnected.value) {
+                    setDoc(doc(db, 'plans', 'itinerary'), { days: itinerary.value });
+                }
+            };
+
+            // Events Handling
+            const switchDay = (i) => { currentView.value = 'itinerary'; activeDayIndex.value = i; isEditingTip.value = false; isEditingTitle.value = false; };
+            const getDayIcon = (i) => i === 0 || i === 8 ? 'plane' : (i === 1 || i === 4 ? 'bus' : (i >= 5 && i <= 7 ? 'snowflake' : 'map-pin'));
+            const getWeatherIcon = (w) => w === 'snow' ? 'snowflake' : (w === 'sun' ? 'sun' : 'cloud');
+            
+            // Edit Title/Desc
+            const startEditTitle = () => { tempTitle.value = {title: currentDayData.value.title, desc: currentDayData.value.desc}; isEditingTitle.value = true; };
+            const saveTitle = () => { 
+                itinerary.value[activeDayIndex.value].title = tempTitle.value.title; 
+                itinerary.value[activeDayIndex.value].desc = tempTitle.value.desc;
+                isEditingTitle.value = false;
+                saveItinerary();
+            };
+
+            // Edit Itinerary Event
+            const startEditEvent = (e) => { editingEventId.value = e.id; tempEvent.value = {...e}; };
+            const cancelEditEvent = () => { editingEventId.value = null; tempEvent.value = {}; };
+            const saveEditEvent = (idx) => { 
+                itinerary.value[activeDayIndex.value].events[idx] = {...tempEvent.value}; 
+                editingEventId.value = null; 
+                saveItinerary();
+            };
+            const addNewEvent = () => {
+                itinerary.value[activeDayIndex.value].events.push({ id: Date.now(), time: "12:00", title: "新行程", sub: "地點", link: false, ticket: false });
+                saveItinerary();
+            };
+            const deleteEvent = (idx) => { 
+                if(confirm("確定刪除？")) {
+                    itinerary.value[activeDayIndex.value].events.splice(idx, 1);
+                    saveItinerary();
+                }
+            };
+            
+            // Tips Editing
             const startEditTip = () => { tempTip.value = currentDayData.value.tips; isEditingTip.value = true; };
-            const saveTip = () => { itinerary.value[activeDayIndex.value].tips = tempTip.value; isEditingTip.value = false; };
-            const startEditExpense = (ex) => { editingExpenseId.value = ex.id; tempExpense.value = JSON.parse(JSON.stringify(ex)); };
-            const cancelEditExpense = () => { editingExpenseId.value = null; tempExpense.value = {}; };
-            
-            const addExpense = async () => {
-                if (!newExpense.value.title || !newExpense.value.amount) return;
-                
-                const expenseData = {
-                    ...newExpense.value, amount: Number(newExpense.value.amount),
-                    date: new Date().toLocaleDateString('zh-TW', {month:'numeric', day:'numeric'}), createdAt: Date.now()
-                };
+            const saveTip = () => { 
+                itinerary.value[activeDayIndex.value].tips = tempTip.value; 
+                isEditingTip.value = false; 
+                saveItinerary();
+            };
 
-                if (!dbConnected.value) { 
-                    // Local Mode
-                    expenses.value.unshift({ id: Date.now(), ...expenseData });
-                } else {
-                    // Cloud Mode
-                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'expenses'), expenseData);
-                }
+            // Expense Logic
+            const addExpense = async () => {
+                if (!newExpense.value.title) return;
+                const data = { ...newExpense.value, amount: Number(newExpense.value.amount), date: new Date().toLocaleDateString('zh-TW'), createdAt: Date.now() };
+                if (dbConnected.value) await addDoc(collection(db, 'expenses'), data);
+                else expenses.value.unshift({ id: Date.now(), ...data });
                 newExpense.value.title = ''; newExpense.value.amount = '';
             };
-            
-            const deleteExpense = async (id) => { 
-                if(!confirm("確定刪除？")) return;
-                if (!dbConnected.value) expenses.value = expenses.value.filter(e => e.id !== id);
-                else await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'expenses', id)); 
-            };
-            
+            const deleteExpense = async (id) => { if(confirm("確定刪除？")) dbConnected.value ? await deleteDoc(doc(db, 'expenses', id)) : expenses.value = expenses.value.filter(e => e.id !== id); };
+            const startEditExpense = (ex) => { editingExpenseId.value = ex.id; tempExpense.value = JSON.parse(JSON.stringify(ex)); };
             const saveEditExpense = async () => {
                 const { id, ...data } = tempExpense.value;
-                if (!dbConnected.value) {
-                    const idx = expenses.value.findIndex(e => e.id === id);
-                    if (idx !== -1) expenses.value[idx] = { id, ...data };
-                } else {
-                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'expenses', id), data);
-                }
+                if (dbConnected.value) await updateDoc(doc(db, 'expenses', id), data);
+                else { const idx = expenses.value.findIndex(e => e.id === id); if(idx !== -1) expenses.value[idx] = { id, ...data }; }
                 editingExpenseId.value = null;
             };
+            const cancelEditExpense = () => editingExpenseId.value = null;
+            const toggleSplitter = (obj, m) => { const idx = obj.splitters.indexOf(m); idx > -1 ? obj.splitters.splice(idx, 1) : obj.splitters.push(m); };
+            const toggleAllSplitters = (obj) => { obj.splitters = obj.splitters.length === members.value.length ? [] : [...members.value]; };
 
             const calculateSettlement = () => {
                 let debtsJPY = {}, debtsTWD = {}; members.value.forEach(m => { debtsJPY[m] = 0; debtsTWD[m] = 0; });
@@ -901,7 +648,6 @@
                     }
                 });
                 settlementStats.value = members.value.map(m => ({ name: m, netJPY: debtsJPY[m], netTWD: debtsTWD[m] }));
-                
                 const getTransfers = (debts) => {
                     let debtors = [], creditors = [], results = [];
                     for (const [name, amount] of Object.entries(debts)) { if (amount < -1) debtors.push({ name, amount }); if (amount > 1) creditors.push({ name, amount }); }
@@ -918,7 +664,28 @@
                 transfersJPY.value = getTransfers(debtsJPY); transfersTWD.value = getTransfers(debtsTWD);
                 showSettlementModal.value = true;
             };
-
+            
+            // Add/Remove Day (Synced)
+            const addNewDay = () => {
+                const startDate = new Date('2026-03-08');
+                const nextDate = new Date(startDate);
+                nextDate.setDate(startDate.getDate() + itinerary.value.length);
+                const dayOfWeek = ['日', '一', '二', '三', '四', '五', '六'][nextDate.getDay()];
+                const formattedDate = `${nextDate.getMonth() + 1}/${nextDate.getDate()} (${dayOfWeek})`;
+                const shortDate = `${nextDate.getMonth() + 1}/${nextDate.getDate()}`;
+                itinerary.value.push({ date: formattedDate, shortDate: shortDate, title: "自由安排", desc: "新的一天", location: "待定", temp: 0, tempLow: 0, tempHigh: 0, weather: "sun", tags: [], tips: "點擊編輯填寫", events: [] });
+                saveItinerary();
+                switchDay(itinerary.value.length - 1);
+            };
+            const removeLastDay = () => { 
+                if (itinerary.value.length > 1 && confirm("刪除最後一天？")) {
+                    itinerary.value.pop();
+                    saveItinerary();
+                }
+            };
+            
+            const fetchExchangeRate = async () => { isRateLoading.value = true; try { const res = await fetch('https://api.exchangerate-api.com/v4/latest/JPY'); const data = await res.json(); if(data.rates) exchangeRate.value = data.rates.TWD; } catch {} finally { isRateLoading.value = false; } };
+            
             const fetchRealTimeWeather = async () => {
                 const day = currentDayData.value;
                 if (!day.lat) { weatherState.value = { status: 'too_early', data: null }; return; }
@@ -934,24 +701,14 @@
             };
             watch(activeDayIndex, fetchRealTimeWeather, { immediate: true });
 
-            // 匯率抓取
-            const fetchExchangeRate = async () => {
-                isRateLoading.value = true;
-                try {
-                    const res = await fetch('https://api.exchangerate-api.com/v4/latest/JPY');
-                    const data = await res.json();
-                    if(data.rates && data.rates.TWD) {
-                        exchangeRate.value = data.rates.TWD;
-                    }
-                } catch(e) {
-                    console.error("Rate fetch error", e);
-                } finally {
-                    isRateLoading.value = false;
-                }
-            };
-
-            onMounted(() => lucide.createIcons());
-            watch([currentView, activeDayIndex, expenses.value], () => nextTick(() => lucide.createIcons()));
+            onMounted(() => { 
+                lucide.createIcons(); 
+                fetchExchangeRate();
+                // 自動執行連線
+                initFirebase();
+            });
+            
+            watch([currentView, activeDayIndex, expenses.value, isEditingTip, editingEventId], () => nextTick(() => lucide.createIcons()));
 
             return {
                 currentView, activeDayIndex, itinerary, currentDayData, switchDay, getDayIcon, getWeatherIcon,
@@ -960,7 +717,10 @@
                 isEditingTip, tempTip, startEditTip, saveTip, parsedTips,
                 toggleSplitter, toggleAllSplitters, showSettlement: calculateSettlement, showSettlementModal, settlementStats, transfersJPY, transfersTWD,
                 weatherState, dbConnected, addNewDay, removeLastDay,
-                fetchExchangeRate, isRateLoading
+                fetchExchangeRate, isRateLoading,
+                firebaseConfigInput, saveFirebaseConfig,
+                editingEventId, tempEvent, startEditEvent, saveEditEvent, cancelEditEvent, addNewEvent, deleteEvent,
+                isEditingTitle, tempTitle, startEditTitle, saveTitle
             };
         }
     }).mount('#app');
