@@ -50,11 +50,17 @@
         .prose-tips ul { list-style-type: disc; padding-left: 1.2em; margin-bottom: 0.5em; }
         .prose-tips strong { color: #E3D18A; font-weight: 700; }
         .prose-tips li { margin-bottom: 0.3em; }
+        
+        /* 📱 手機底部安全區域修正 */
+        .pb-safe {
+            padding-bottom: env(safe-area-inset-bottom, 20px);
+        }
     </style>
 </head>
 <body>
 
-<div id="app" class="flex h-screen w-full max-w-md mx-auto shadow-2xl relative overflow-hidden bg-[#FDFCF8]">
+<!-- 修正高度為 100dvh 以適應手機瀏覽器 -->
+<div id="app" class="flex h-[100dvh] w-full max-w-md mx-auto shadow-2xl relative overflow-hidden bg-[#FDFCF8]">
 
     <!-- 左側導航欄 -->
     <nav class="w-[80px] bg-sidebar flex flex-col items-center py-6 border-r border-soft h-full overflow-y-auto no-scrollbar z-20 flex-shrink-0">
@@ -80,16 +86,14 @@
             <button v-for="(day, index) in itinerary" :key="index" @click="switchDay(index)" class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all duration-300" :class="currentView === 'itinerary' && activeDayIndex === index ? 'bg-active shadow-md transform scale-105' : 'text-gray-400 hover:bg-white/50'">
                 <i :data-lucide="getDayIcon(index)" class="w-5 h-5 mb-1"></i><span class="text-[10px] font-bold">Day {{ index + 1 }}</span><span class="text-[8px] font-mono opacity-80">{{ day.shortDate }}</span>
             </button>
-            
-            <!-- 增減天數 -->
             <div class="flex flex-col gap-2 mt-2 border-t border-gray-200 pt-2 w-full items-center">
                 <button @click="addNewDay" class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-dashed border-gray-300 text-gray-400 hover:border-[#E3D18A] hover:text-[#E3D18A] hover:bg-white transition-all" title="新增天數"><i data-lucide="plus" class="w-4 h-4"></i></button>
                 <button v-if="itinerary.length > 1" @click="removeLastDay" class="flex items-center justify-center w-8 h-8 rounded-full border-2 border-dashed border-gray-300 text-gray-400 hover:border-red-400 hover:text-red-400 hover:bg-white transition-all" title="刪除最後一天"><i data-lucide="minus" class="w-4 h-4"></i></button>
             </div>
         </div>
 
-        <!-- 底部功能鍵 -->
-        <div class="mt-auto w-full flex flex-col items-center space-y-3 border-t border-gray-200 pt-4 pb-2">
+        <!-- 底部功能鍵 (增加 pb-safe 安全距離) -->
+        <div class="mt-auto w-full flex flex-col items-center space-y-3 border-t border-gray-200 pt-4 pb-safe bg-sidebar z-30">
             <button @click="currentView = 'settings'" class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all" :class="currentView === 'settings' ? 'bg-gray-200 text-gray-600' : 'text-gray-400'"><i data-lucide="settings" class="w-5 h-5 mb-1"></i><span class="text-[9px]">設定</span></button>
             <button @click="currentView = 'emergency'" class="flex flex-col items-center justify-center w-12 py-2 rounded-xl transition-all" :class="currentView === 'emergency' ? 'bg-red-50 text-red-500 border border-red-100' : 'text-gray-400'"><i data-lucide="siren" class="w-5 h-5 mb-1"></i><span class="text-[9px]">求助</span></button>
         </div>
@@ -99,7 +103,7 @@
     <main class="flex-1 h-full overflow-y-auto no-scrollbar bg-[#FDFCF8] relative">
         
         <!-- VIEW: 行程表 -->
-        <div v-if="currentView === 'itinerary'" class="min-h-full pb-20">
+        <div v-if="currentView === 'itinerary'" class="min-h-full pb-safe">
             <div class="px-6 pt-8 pb-4">
                 <div class="flex justify-between items-center mb-3">
                     <div class="inline-block bg-[#E3D18A] text-white text-[10px] font-bold px-3 py-1 rounded-full tracking-wider shadow-sm">DAY {{ activeDayIndex + 1 }} • {{ currentDayData.date }}</div>
@@ -157,7 +161,7 @@
             </div>
 
             <!-- 時間軸列表 (含事件編輯) -->
-            <div class="px-4 pb-12">
+            <div class="px-4 pb-20">
                 <div class="relative pl-4 border-l-2 border-dashed border-gray-200 ml-2 space-y-6">
                     <div v-for="(event, eIdx) in currentDayData.events" :key="event.id" class="relative pl-6 group">
                         <div class="absolute -left-[9px] top-0 w-4 h-4 rounded-full border-2 border-[#FDFCF8] shadow-sm flex items-center justify-center bg-[#E3D18A]"></div>
@@ -207,7 +211,7 @@
         </div>
 
         <!-- VIEW: 記帳助手 (雲端同步) -->
-        <div v-if="currentView === 'expense'" class="h-full bg-[#FDFCF8] p-6 overflow-y-auto">
+        <div v-if="currentView === 'expense'" class="h-full bg-[#FDFCF8] p-6 overflow-y-auto pb-safe">
             <div class="flex justify-between items-center mb-1">
                 <h2 class="text-xl font-bold text-gray-800 flex items-center gap-2"><i data-lucide="wallet" class="w-6 h-6 text-[#E3D18A]"></i> 記帳助手</h2>
                 <div class="flex gap-2">
@@ -223,25 +227,15 @@
                 <span v-if="isRateLoading" class="text-[10px] text-gray-300 animate-pulse">(更新中...)</span>
             </div>
 
-            <!-- 總花費大卡片 (雙幣顯示) -->
+            <!-- 總花費 -->
             <div class="bg-[#E3D18A] rounded-3xl p-6 text-center shadow-lg shadow-yellow-100 mb-8 relative overflow-hidden text-white">
                 <div class="absolute -right-6 -top-6 w-24 h-24 bg-white opacity-20 rounded-full"></div>
                 <div class="absolute -left-6 -bottom-6 w-20 h-20 bg-white opacity-20 rounded-full"></div>
                 <div class="grid grid-cols-2 gap-4 relative z-10">
-                    <div class="text-center border-r border-white/20">
-                        <p class="text-[10px] font-bold text-[#8E7F46] uppercase tracking-widest mb-1 opacity-80">日幣支出</p>
-                        <h3 class="text-xl font-bold tracking-tight font-mono">¥{{ totalRealJPY.toLocaleString() }}</h3>
-                    </div>
-                    <div class="text-center">
-                        <p class="text-[10px] font-bold text-[#8E7F46] uppercase tracking-widest mb-1 opacity-80">台幣支出</p>
-                        <h3 class="text-xl font-bold tracking-tight font-mono">NT${{ totalRealTWD.toLocaleString() }}</h3>
-                    </div>
+                    <div class="text-center border-r border-white/20"><p class="text-[10px] font-bold text-[#8E7F46] uppercase tracking-widest mb-1 opacity-80">日幣支出</p><h3 class="text-xl font-bold tracking-tight font-mono">¥{{ totalRealJPY.toLocaleString() }}</h3></div>
+                    <div class="text-center"><p class="text-[10px] font-bold text-[#8E7F46] uppercase tracking-widest mb-1 opacity-80">台幣支出</p><h3 class="text-xl font-bold tracking-tight font-mono">NT${{ totalRealTWD.toLocaleString() }}</h3></div>
                 </div>
-                <div class="mt-4 pt-4 border-t border-white/20 relative z-10">
-                     <div class="inline-block bg-black/10 px-3 py-1 rounded-full text-white/90 text-xs font-mono">
-                        總計折合約 NT$ {{ grandTotalInTWD.toLocaleString() }}
-                    </div>
-                </div>
+                <div class="mt-4 pt-4 border-t border-white/20 relative z-10"><div class="inline-block bg-black/10 px-3 py-1 rounded-full text-white/90 text-xs font-mono">總計折合約 NT$ {{ grandTotalInTWD.toLocaleString() }}</div></div>
             </div>
 
             <!-- 輸入區塊 -->
@@ -249,12 +243,8 @@
                 <input v-model="newExpense.title" placeholder="品項 (如: 拉麵)" class="w-full bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#E3D18A] outline-none">
                 <div class="flex gap-2">
                     <div class="flex bg-gray-100 rounded-xl p-1 flex-shrink-0">
-                        <button @click="newExpense.currency = 'JPY'" 
-                            class="px-3 py-2 rounded-lg text-xs font-bold transition-all"
-                            :class="newExpense.currency === 'JPY' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">¥</button>
-                        <button @click="newExpense.currency = 'TWD'" 
-                            class="px-3 py-2 rounded-lg text-xs font-bold transition-all"
-                            :class="newExpense.currency === 'TWD' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">NT$</button>
+                        <button @click="newExpense.currency = 'JPY'" class="px-3 py-2 rounded-lg text-xs font-bold transition-all" :class="newExpense.currency === 'JPY' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">¥</button>
+                        <button @click="newExpense.currency = 'TWD'" class="px-3 py-2 rounded-lg text-xs font-bold transition-all" :class="newExpense.currency === 'TWD' ? 'bg-white text-[#E3D18A] shadow-sm' : 'text-gray-400'">NT$</button>
                     </div>
                     <input v-model="newExpense.amount" type="number" placeholder="金額" class="flex-1 bg-gray-50 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#E3D18A] outline-none font-mono">
                 </div>
@@ -307,37 +297,21 @@
             </div>
         </div>
 
-        <!-- VIEW: 設定 (Firebase Config & Rate) -->
+        <!-- VIEW: 設定 (Rate Only) -->
         <div v-if="currentView === 'settings'" class="h-full bg-[#FDFCF8] p-6 overflow-y-auto">
-            <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2"><i data-lucide="settings" class="w-6 h-6 text-[#E3D18A]"></i> 設定</h2>
-            
-            <!-- Firebase 設定區 -->
-            <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm mb-6">
-                <h3 class="text-sm font-bold text-gray-700 mb-2">Firebase 設定 (雲端同步)</h3>
-                <p class="text-xs text-gray-400 mb-3 leading-relaxed">請貼上您的 Firebase Config JSON (含括號)，讓大家連線到同一個資料庫。如果不輸入，將使用本機模式(資料不會同步)。</p>
-                <textarea v-model="firebaseConfigInput" rows="8" placeholder='{ "apiKey": "...", ... }' class="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-[10px] font-mono outline-none focus:border-[#E3D18A] mb-2"></textarea>
-                
-                <!-- 🔴 這裡填入你的 Firebase 設定，方便你自己測試 -->
-                <!-- const firebaseConfig = { apiKey: "...", ... }; -->
-                 const myFirebaseConfig = {
-                apiKey: "AIzaSyDPsTLpK7VaGgJoZk3_Kmqzjia-rOR5fNY",
-  authDomain: "hokkaido-trip-f44e9.firebaseapp.com",
-  projectId: "hokkaido-trip-f44e9",
-  storageBucket: "hokkaido-trip-f44e9.firebasestorage.app",
-  messagingSenderId: "592554790310",
-  appId: "1:592554790310:web:b50f36effd908a872d9367",
-  measurementId: "G-36BG8FB13C"
-            };
-
-                <button @click="saveFirebaseConfig" class="w-full bg-[#433D3C] text-white px-4 py-2 rounded-lg text-xs font-bold">儲存並連線</button>
-                <p v-if="dbConnected" class="text-[10px] text-green-500 mt-2 flex items-center gap-1 justify-center"><i data-lucide="check" class="w-3 h-3"></i> 已連線</p>
-            </div>
-
+            <h2 class="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                <i data-lucide="settings" class="w-6 h-6 text-[#E3D18A]"></i> 設定
+            </h2>
             <div class="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
                 <h3 class="text-sm font-bold text-gray-700 mb-2">匯率設定</h3>
-                <div class="flex items-center gap-3"><span class="text-xs text-gray-500">1 JPY = </span><input type="number" v-model="exchangeRate" step="0.001" class="w-24 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-xs text-center outline-none focus:border-[#E3D18A]"><span class="text-xs text-gray-500">TWD</span></div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-gray-500">1 JPY = </span>
+                    <input type="number" v-model="exchangeRate" step="0.001" class="w-24 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-xs text-center outline-none focus:border-[#E3D18A]">
+                    <span class="text-xs text-gray-500">TWD</span>
+                </div>
                 <button @click="fetchExchangeRate" class="mt-2 text-[10px] text-blue-500 underline flex items-center gap-1"><i data-lucide="refresh-cw" class="w-3 h-3" :class="{'animate-spin': isRateLoading}"></i> 抓取即時匯率</button>
             </div>
+            <p v-if="dbConnected" class="text-[10px] text-green-500 mt-4 flex items-center gap-1 justify-center"><i data-lucide="check" class="w-3 h-3"></i> Firebase 連線正常</p>
         </div>
 
         <!-- Settlement Modal -->
@@ -361,11 +335,44 @@
 
         <!-- VIEW: 緊急求助 -->
         <div v-if="currentView === 'emergency'" class="h-full bg-[#433D3C] text-white p-6 overflow-y-auto">
-             <h2 class="text-2xl font-bold mb-2 flex items-center gap-2 text-red-400"><i data-lucide="plus-square" class="w-6 h-6"></i> 緊急求助</h2>
+             <h2 class="text-2xl font-bold mb-2 flex items-center gap-2 text-red-400">
+                <i data-lucide="plus-square" class="w-6 h-6"></i> 緊急求助
+            </h2>
             <div class="space-y-4">
-                <a href="tel:110" class="block bg-red-900/30 border border-red-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform"><div><h3 class="text-lg font-bold text-red-400 mb-1">警察局</h3><p class="text-xs text-red-200/60">犯罪、事故</p></div><div class="bg-red-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg"><i data-lucide="phone" class="w-4 h-4"></i> 110</div></a>
-                <a href="tel:119" class="block bg-orange-900/30 border border-orange-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform"><div><h3 class="text-lg font-bold text-orange-400 mb-1">救護車 / 消防</h3><p class="text-xs text-orange-200/60">急病、火災</p></div><div class="bg-orange-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg"><i data-lucide="phone" class="w-4 h-4"></i> 119</div></a>
-                <a href="tel:+81112314461" class="block bg-blue-900/30 border border-blue-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform"><div><h3 class="text-lg font-bold text-blue-400 mb-1">台灣駐札幌辦事處</h3><p class="text-xs text-blue-200/60">急難救助</p></div><div class="bg-blue-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-blue-900/50"><i data-lucide="phone" class="w-4 h-4"></i> 撥打</div></a>
+                <a href="tel:110" class="block bg-red-900/30 border border-red-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform">
+                    <div>
+                        <h3 class="text-lg font-bold text-red-400 mb-1">警察局</h3>
+                        <p class="text-xs text-red-200/60">犯罪、事故、遺失物品</p>
+                    </div>
+                    <div class="bg-red-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-red-900/50">
+                        <i data-lucide="phone" class="w-4 h-4"></i> 110
+                    </div>
+                </a>
+                <a href="tel:119" class="block bg-orange-900/30 border border-orange-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform">
+                    <div>
+                        <h3 class="text-lg font-bold text-orange-400 mb-1">救護車 / 消防</h3>
+                        <p class="text-xs text-orange-200/60">受傷、急病、火災</p>
+                    </div>
+                    <div class="bg-orange-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-orange-900/50">
+                        <i data-lucide="phone" class="w-4 h-4"></i> 119
+                    </div>
+                </a>
+                <a href="tel:+81112314461" class="block bg-blue-900/30 border border-blue-900/50 p-5 rounded-2xl flex items-center justify-between active:scale-95 transition-transform">
+                    <div>
+                        <h3 class="text-lg font-bold text-blue-400 mb-1">台灣駐札幌辦事處</h3>
+                        <p class="text-xs text-blue-200/60">護照遺失、急難救助</p>
+                    </div>
+                    <div class="bg-blue-500 text-white px-5 py-2 rounded-full font-bold flex items-center gap-2 shadow-lg shadow-blue-900/50">
+                        <i data-lucide="phone" class="w-4 h-4"></i> 撥打
+                    </div>
+                </a>
+                <div class="mt-6 bg-yellow-900/20 border border-yellow-900/30 p-4 rounded-xl">
+                    <div class="flex items-center gap-2 mb-2 text-yellow-500">
+                        <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+                        <span class="text-xs font-bold">緊急聯絡手機 (非上班時間)</span>
+                    </div>
+                    <p class="text-xl font-mono text-yellow-100 font-bold ml-6">+81-80-1460-2568</p>
+                </div>
             </div>
         </div>
 
@@ -373,7 +380,7 @@
 </div>
 
 <script type="module">
-    const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query, setDoc, getDoc } = window.firebaseModules;
+    const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken, getFirestore, collection, addDoc, deleteDoc, updateDoc, doc, onSnapshot, query, setDoc, getDoc } = window.firebaseModules;
     const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
 
     createApp({
@@ -394,7 +401,6 @@
             const tempTitle = ref({title: '', desc: ''});
 
             // 記帳與設定
-            const firebaseConfigInput = ref(localStorage.getItem('hokkaido_firebase_config') || '');
             const dbConnected = ref(false);
             const showSettlementModal = ref(false);
             const settlementStats = ref([]);
@@ -417,10 +423,10 @@
                 measurementId: "G-36BG8FB13C"
             };
 
-            // 預設行程資料 (如果雲端沒有資料時使用)
+            // 完整行程資料 (v6.0 手動更新版)
             const defaultItinerary = [
                 { 
-                    date: "3/8 (日)", shortDate: "3/8", title: "札幌集合 / 怡璇洞爺湖", 
+                    date: "3/8 (日)", shortDate: "3/8", title: "札幌集合 / 洞爺湖團", 
                     desc: "怡璇 Klook 洞爺湖一日遊，其他人札幌市區自由活動。", location: "札幌市區", lat: 43.0618, lon: 141.3545, tags: ["草莓和牛", "集合"],
                     tips: "⚠️ 怡璇 08:00 札幌北口集合，別遲到！\n🎒 其他人下機後先找置物櫃或去飯店放行李。\n🍖 晚餐自理，19:00 等怡璇回來後一起 Check-in。\n🍓 晚上 AEON 集合買爆草莓和牛！",
                     events: [
@@ -440,8 +446,7 @@
                         { id: 7, time: "11:00", title: "旭山動物園", sub: "企鵝散步", link: false, ticket: true },
                         { id: 8, time: "17:50", title: "解散", sub: "大通站 31 號出口", link: false, ticket: false },
                         { id: 9, time: "18:30", title: "成吉思汗羊肉", sub: "預約 18:30 (預付500)", link: true, ticket: false },
-                        { id: 10, time: "20:30", title: "夜巴菲", sub: "Parfaiteria Pal", link: true, ticket: false },
-                        { id: 99, time: "22:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                        { id: 10, time: "20:30", title: "夜巴菲", sub: "Parfaiteria Pal", link: true, ticket: false }
                     ]
                 },
                 { 
@@ -449,12 +454,11 @@
                     desc: "前往手稻滑雪場，享受滑雪樂趣。", location: "手稻", lat: 43.0906, lon: 141.2056, tags: ["滑雪", "手稻"],
                     tips: "🚌 08:00 札幌車站往 JR 手稻，08:30 手稻站轉巴士。\n🎫 一日雪票 6200 日圓。\n🚌 回程巴士 17:15 或 18:25 (JR 手稻站)。",
                     events: [
-                        { id: 11, time: "08:00", title: "札幌車站", sub: "往 JR 手稻", link: false, ticket: true },
+                        { id: 11, time: "08:00", title: "前往手稻", sub: "札幌站 -> JR 手稻", link: false, ticket: true },
                         { id: 12, time: "08:30", title: "JR 手稻站", sub: "轉巴士", link: false, ticket: true },
                         { id: 13, time: "08:50", title: "手稻滑雪場", sub: "一日券 6200", link: false, ticket: true },
                         { id: 14, time: "17:15", title: "回程巴士", sub: "或 18:25", link: false, ticket: false },
-                        { id: 15, time: "19:00", title: "回札幌晚餐", sub: "自由覓食", link: false, ticket: false },
-                        { id: 100, time: "21:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                        { id: 15, time: "19:00", title: "回札幌", sub: "吃晚餐", link: false, ticket: false }
                     ]
                 },
                 { 
@@ -464,8 +468,7 @@
                     events: [
                         { id: 16, time: "10:00", title: "自由活動", sub: "宇恩季芳匯合", link: false, ticket: false },
                         { id: 17, time: "12:00", title: "一粒庵拉麵", sub: "午餐 (預約)", link: true, ticket: false },
-                        { id: 18, time: "17:00", title: "塩ホルモン 炭や", sub: "札幌驛西口 (預約)", link: true, ticket: false },
-                        { id: 101, time: "20:00", title: "回札幌住宿", sub: "休息", mapUrl: "https://maps.app.goo.gl/b5q6jBe6KUXztbCb7?g_st=com.google.maps.preview.copy", link: false, ticket: false }
+                        { id: 18, time: "17:00", title: "塩ホルモン 炭や", sub: "札幌驛西口 (預約)", link: true, ticket: false }
                     ]
                 },
                 { 
@@ -509,7 +512,7 @@
                 { 
                     date: "3/16 (一)", shortDate: "3/16", title: "返回千歲", 
                     desc: "包車回札幌，晚上移動至千歲。", location: "千歲", lat: 42.8174, lon: 141.6530, tags: ["包車", "千歲"],
-                    tips: "🚕 10:00 退房、包車回札幌 (來回車資 13500)。\n🧳 札幌自由活動，行李寄放在 Est Est Est。\n🕙 22:00 集合前往千歲住宿，別逛太晚！",
+                    tips: "🚕 10:00 退房、包車回札幌 (來回車資 13500)。\n🧳 行李可寄放在 Est Est Est。\n🕙 22:00 集合前往千歲住宿，別逛太晚！",
                     events: [
                         { id: 26, time: "10:00", title: "退房/包車", sub: "回札幌 (13500)", link: false, ticket: true },
                         { id: 27, time: "13:00", title: "札幌自由行", sub: "Est Est Est 放行李", link: false, ticket: false },
@@ -534,7 +537,6 @@
             let db, appId = 'hokkaido-2026';
 
             const initFirebase = () => {
-                // 這裡改成直接讀取寫死的 Config
                 if (myFirebaseConfig.apiKey) {
                     try {
                         const app = initializeApp(myFirebaseConfig);
@@ -562,11 +564,6 @@
                         });
                     } catch (e) { console.error("Firebase Init Failed", e); alert("Firebase 連線失敗"); }
                 }
-            };
-
-            const saveFirebaseConfig = () => { 
-                // 已經改為寫死，此函數保留給 UI 調用但不做邏輯
-                alert("已改為程式碼內建設定，無需手動儲存");
             };
             
             // Sync Itinerary to Firebase
@@ -704,8 +701,7 @@
             onMounted(() => { 
                 lucide.createIcons(); 
                 fetchExchangeRate();
-                // 自動執行連線
-                initFirebase();
+                if (myFirebaseConfig.apiKey) initFirebase();
             });
             
             watch([currentView, activeDayIndex, expenses.value, isEditingTip, editingEventId], () => nextTick(() => lucide.createIcons()));
@@ -718,7 +714,6 @@
                 toggleSplitter, toggleAllSplitters, showSettlement: calculateSettlement, showSettlementModal, settlementStats, transfersJPY, transfersTWD,
                 weatherState, dbConnected, addNewDay, removeLastDay,
                 fetchExchangeRate, isRateLoading,
-                firebaseConfigInput, saveFirebaseConfig,
                 editingEventId, tempEvent, startEditEvent, saveEditEvent, cancelEditEvent, addNewEvent, deleteEvent,
                 isEditingTitle, tempTitle, startEditTitle, saveTitle
             };
